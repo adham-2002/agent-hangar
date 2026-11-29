@@ -484,16 +484,9 @@ If it exits with code 3, follow the approval rule under **Plugins** before anyth
 
 ## Agent Hangar's own source: updates from skills-manager
 
-Only when working **in the Agent Hangar source repository** (it has
-`scripts/upstream.mjs`) and the user asks to check skills-manager, the original
-project, for something like "check the original project", "what's new in
-skills-manager" or "what can we add": read
-[references/upstream-sync.md](references/upstream-sync.md) and follow it.
+Only when working **in the Agent Hangar source repository** (it has `scripts/upstream.mjs`) and the user asks to check skills-manager, the original project, for something like "check the original project", "what's new in skills-manager" or "what can we add": read [references/upstream-sync.md](references/upstream-sync.md) and follow it.
 
-That guide pulls the original project's latest code and writes a full report:
-every new feature, grouped as safe to add, add with care, conflicts with
-Agent Hangar's own features, or skip. Code changes only after the user picks
-what to take. This is not part of managing a skill library.
+That guide pulls the original project's latest code and writes a full report: every new feature, grouped as safe to add, add with care, conflicts with Agent Hangar's own features, or skip. Code changes only after the user picks what to take. This is not part of managing a skill library.
 
 ## Pitfalls
 
