@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useNavigate, Navigate } from "react-router-dom";
 import {
+  Check,
   ChevronRight,
   Download,
   FileText,
   Globe,
+  Layers,
   LayoutGrid,
   List,
   Loader2,
@@ -14,6 +16,7 @@ import {
   CircleSlash,
   Square,
   SquareCheck,
+  Tag,
   Trash2,
   Unlink,
   Upload,
@@ -29,8 +32,12 @@ import { AgentIcon } from "../components/AgentIcon";
 import { DetailSheet } from "../components/DetailSheet";
 import { SkillMarkdown } from "../components/SkillMarkdown";
 import { DocumentDiffViewer } from "../components/DocumentDiffViewer";
+import { Popover } from "../components/Popover";
+import { BatchTagDialog } from "../components/BatchTagDialog";
+import { BatchPresetDialog } from "../components/BatchPresetDialog";
+import { getPresetIconOption } from "../lib/presetIcons";
 import * as api from "../lib/tauri";
-import type { ManagedSkill, ProjectSkill } from "../lib/tauri";
+import type { ManagedSkill, Preset, ProjectSkill } from "../lib/tauri";
 import { getErrorMessage } from "../lib/error";
 import { normalizeSkillSearch, skillSearchMatches } from "../lib/skillSearch";
 import { getTagActiveColor, getTagColor, pruneStaleTagFilters, UNTAGGED_FILTER } from "../lib/skillTags";
@@ -38,6 +45,8 @@ import { AddSkillsSheet } from "../components/AddSkillsSheet";
 import { useMultiSelect } from "../hooks/useMultiSelect";
 import { MultiSelectToolbar } from "../components/MultiSelectToolbar";
 import type { WorkspaceConfig } from "./workspaceConfigs";
+
+type LocalStatusFilter = "all" | "in_sync" | "local_only" | "out_of_sync";
 
 interface WorkspaceSkillCardTag {
   label: string;
@@ -54,6 +63,7 @@ function WorkspaceSkillCard({
   title,
   description,
   tags = [],
+  presetsSlot,
   status,
   fileCount = 0,
   active = false,
@@ -67,6 +77,7 @@ function WorkspaceSkillCard({
   title: string;
   description?: string | null;
   tags?: WorkspaceSkillCardTag[];
+  presetsSlot?: ReactNode;
   status: WorkspaceSkillCardStatus;
   fileCount?: number;
   active?: boolean;
@@ -127,6 +138,7 @@ function WorkspaceSkillCard({
             ))}
           </div>
         )}
+        {presetsSlot && <div className="flex shrink-0 items-center gap-1">{presetsSlot}</div>}
         <div className="flex shrink-0 items-center gap-2.5">
           <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-medium", status.className)}>
             {status.label}
@@ -155,7 +167,7 @@ function WorkspaceSkillCard({
   return (
     <div
       className={cn(
-        "app-panel group relative flex h-full cursor-pointer flex-col overflow-hidden shadow-card transition-all hover:-translate-y-px hover:border-border hover:shadow-card-hover",
+        "app-panel group relative flex h-full cursor-pointer flex-col shadow-card transition-all hover:-translate-y-px hover:border-border hover:shadow-card-hover",
         selectable && selected && "ring-1 ring-accent border-accent/40"
       )}
       onClick={onClick}
@@ -181,7 +193,7 @@ function WorkspaceSkillCard({
         <p className="truncate text-[13px] leading-[18px] text-muted">
           {description || "-"}
         </p>
-        {tags.length > 0 && (
+        {(tags.length > 0 || presetsSlot) && (
           <div className="mt-2 flex flex-wrap items-center gap-1">
             {tags.map((tag) => (
               <span
@@ -194,6 +206,7 @@ function WorkspaceSkillCard({
                 {tag.label}
               </span>
             ))}
+            {presetsSlot}
           </div>
         )}
       </div>
@@ -241,10 +254,11 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
   const { agentKey } = useParams<{ agentKey?: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { tools, managedSkills, presets, refreshManagedSkills, refreshTools } = useApp();
+  const { tools, managedSkills, presets, refreshManagedSkills, refreshPresets, refreshTools } = useApp();
 
   const [viewMode, setViewMode] = useSkillViewMode();
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<LocalStatusFilter>("all");
   const [tagFilters, setTagFilters] = useState<Set<string>>(new Set());
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [removingLocalSkillId, setRemovingLocalSkillId] = useState<string | null>(null);
@@ -262,7 +276,10 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
   const [deleteLocalConfirmSkill, setDeleteLocalConfirmSkill] = useState<ProjectSkill | null>(null);
   const [batchUnsyncConfirm, setBatchUnsyncConfirm] = useState(false);
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
+  const [batchTagDialogOpen, setBatchTagDialogOpen] = useState(false);
+  const [batchPresetDialogOpen, setBatchPresetDialogOpen] = useState(false);
   const [batchRunning, setBatchRunning] = useState(false);
+  const [togglingPresetKey, setTogglingPresetKey] = useState<string | null>(null);
   const localDetailRequestRef = useRef(0);
 
   // Cross-category redirect: a deep link like /global-workspace/openclaw should
@@ -321,6 +338,11 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
   );
   const currentToolKey = currentTool?.key ?? null;
 
+  const managedById = useMemo(
+    () => new Map(managedSkills.map((skill) => [skill.id, skill])),
+    [managedSkills]
+  );
+
   const localSkillsRequestRef = useRef(0);
   const loadLocalSkills = useCallback(async () => {
     const requestId = ++localSkillsRequestRef.current;
@@ -358,6 +380,19 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     };
   }, [currentToolKey, loadLocalSkills]);
 
+  // Keep open localDetailSkill synchronized when localSkills refreshes
+  useEffect(() => {
+    if (!localDetailSkill) return;
+    const updated = localSkills.find((s) => s.relative_path === localDetailSkill.relative_path) ?? null;
+    if (!updated) {
+      setLocalDetailSkill(null);
+      return;
+    }
+    if (updated !== localDetailSkill) {
+      setLocalDetailSkill(updated);
+    }
+  }, [localDetailSkill, localSkills]);
+
   // Load real on-disk skill counts for every installed agent while the overview
   // is shown (#287). Scoped to the overview (currentToolKey === null); the
   // detail view derives its own count from `localSkills`.
@@ -391,11 +426,6 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
       }
       setLocalCountByAgent(next);
     })();
-    // Depend on the managedSkills array reference (not just its length): a
-    // target-only enable/disable or an externally added unmanaged skill changes
-    // on-disk presence without changing the managed count, but still produces a
-    // fresh array via refreshManagedSkills (the file watcher triggers it), so
-    // the overview counts re-scan and stay accurate (#287).
   }, [currentToolKey, installedTools, managedSkills]);
 
   useEffect(() => {
@@ -405,6 +435,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     setPullConfirmSkill(null);
     setDeleteLocalConfirmSkill(null);
     setTagFilters(new Set());
+    setStatusFilter("all");
   }, [currentTool?.key]);
 
   const agentSkills = useMemo(
@@ -427,21 +458,56 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     return Array.from(tags).sort((a, b) => a.localeCompare(b));
   }, [localSkills]);
 
+  const allGlobalTags = useMemo(() => {
+    const tags = new Set<string>(allLocalTags);
+    for (const skill of managedSkills) {
+      for (const tag of skill.tags) {
+        if (tag.trim()) tags.add(tag);
+      }
+    }
+    return Array.from(tags).sort((a, b) => a.localeCompare(b));
+  }, [allLocalTags, managedSkills]);
+
   // Prune tag filters whose pill disappeared (e.g. its last skill was deleted),
-  // otherwise a stale filter silently hides everything. An empty list is also
-  // what a failed load and the overview leave behind (`setLocalSkills([])`), and
-  // that says nothing about which tags are valid — wait for a real list.
+  // otherwise a stale filter silently hides everything.
   useEffect(() => {
     if (localSkills.length === 0) return;
     const hasUntagged = localSkills.some((skill) => skill.tags.length === 0);
     setTagFilters((prev) => pruneStaleTagFilters(prev, allLocalTags, hasUntagged));
   }, [allLocalTags, localSkills]);
 
+  const statusCounts = useMemo(() => {
+    let inSync = 0;
+    let localOnly = 0;
+    let outOfSync = 0;
+    for (const skill of localSkills) {
+      if (skill.sync_status === "in_sync") inSync++;
+      else if (skill.sync_status === "project_only") localOnly++;
+      else outOfSync++;
+    }
+    return {
+      all: localSkills.length,
+      in_sync: inSync,
+      local_only: localOnly,
+      out_of_sync: outOfSync,
+    };
+  }, [localSkills]);
+
   const visibleLocalSkills = useMemo(() => {
     const q = normalizeSkillSearch(search);
     return localSkills
       .filter((skill) => {
         if (!skillSearchMatches(q, [skill.name, skill.dir_name, skill.description])) return false;
+        if (statusFilter === "in_sync" && skill.sync_status !== "in_sync") return false;
+        if (statusFilter === "local_only" && skill.sync_status !== "project_only") return false;
+        if (
+          statusFilter === "out_of_sync" &&
+          skill.sync_status !== "project_newer" &&
+          skill.sync_status !== "center_newer" &&
+          skill.sync_status !== "diverged"
+        ) {
+          return false;
+        }
         if (tagFilters.size > 0) {
           const wantUntagged = tagFilters.has(UNTAGGED_FILTER);
           const matchUntagged = wantUntagged && skill.tags.length === 0;
@@ -463,12 +529,9 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           a.name.localeCompare(b.name)
         );
       });
-  }, [localSkills, search, tagFilters]);
+  }, [localSkills, search, statusFilter, tagFilters]);
 
-  const inSyncLocalCount = useMemo(
-    () => localSkills.filter((skill) => skill.sync_status === "in_sync").length,
-    [localSkills]
-  );
+  const inSyncLocalCount = statusCounts.in_sync;
 
   const installedIds = useMemo(() => new Set(agentSkills.map((s) => s.id)), [agentSkills]);
 
@@ -501,10 +564,56 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     filtered: visibleLocalSkills,
     getKey: localSkillKey,
     isItemActive: () => true,
-    filterSignal: JSON.stringify([search, [...tagFilters].sort()]),
+    filterSignal: JSON.stringify([search, statusFilter, [...tagFilters].sort()]),
     scopeSignal: agentKey ?? "",
-    escapeEnabled: !batchUnsyncConfirm && !batchDeleteConfirm,
+    escapeEnabled: !batchUnsyncConfirm && !batchDeleteConfirm && !batchTagDialogOpen && !batchPresetDialogOpen,
   });
+
+  const selectedLocalSkills = useMemo(
+    () => visibleLocalSkills.filter((skill) => selectedIds.has(localSkillKey(skill))),
+    [visibleLocalSkills, selectedIds]
+  );
+
+  const selectedUploadable = useMemo(
+    () => selectedLocalSkills.filter((skill) =>
+      skill.sync_status === "project_only" ||
+      skill.sync_status === "project_newer" ||
+      skill.sync_status === "diverged"
+    ),
+    [selectedLocalSkills]
+  );
+
+  const selectedPullable = useMemo(
+    () => selectedLocalSkills.filter((skill) =>
+      skill.sync_status === "center_newer" ||
+      skill.sync_status === "diverged"
+    ),
+    [selectedLocalSkills]
+  );
+
+  const selectedCenterSkills = useMemo(() => {
+    const ids = new Set(
+      selectedLocalSkills
+        .map((skill) => skill.center_skill_id)
+        .filter((id): id is string => !!id)
+    );
+    return [...ids]
+      .map((id) => managedById.get(id))
+      .filter((skill): skill is ManagedSkill => !!skill);
+  }, [managedById, selectedLocalSkills]);
+
+  const selectedPresetCandidates = useMemo(
+    () => selectedLocalSkills.map((skill) => {
+      const center = skill.center_skill_id ? managedById.get(skill.center_skill_id) : undefined;
+      return { preset_ids: center?.preset_ids ?? [] };
+    }),
+    [managedById, selectedLocalSkills]
+  );
+
+  const selectedUnimportedCount = useMemo(
+    () => selectedLocalSkills.filter((skill) => !skill.center_skill_id).length,
+    [selectedLocalSkills]
+  );
 
   /**
    * "Remove" means two different things here, so the toolbar never merges them:
@@ -526,6 +635,157 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
       && skill.sync_status === "project_only"
     ),
     [visibleLocalSkills, selectedIds, managedLocalIds]
+  );
+
+  const handleBatchUpload = async () => {
+    if (!currentToolKey || selectedUploadable.length === 0) return;
+    setBatchRunning(true);
+    let uploaded = 0;
+    let failed = 0;
+    try {
+      for (const skill of selectedUploadable) {
+        try {
+          await api.importGlobalLocalSkillToCenter(currentToolKey, skill.relative_path);
+          uploaded++;
+        } catch {
+          failed++;
+        }
+      }
+      if (uploaded > 0) {
+        toast.success(t("globalWorkspace.localSkills.batchUploaded", { count: uploaded }));
+      }
+      if (failed > 0) {
+        toast.error(t("globalWorkspace.localSkills.batchUploadFailed", { count: failed }));
+      }
+      await Promise.all([refreshManagedSkills(), refreshTools(), loadLocalSkills()]);
+    } finally {
+      setBatchRunning(false);
+    }
+  };
+
+  const handleBatchPull = async () => {
+    if (!currentToolKey || selectedPullable.length === 0) return;
+    setBatchRunning(true);
+    let pulled = 0;
+    let failed = 0;
+    try {
+      for (const skill of selectedPullable) {
+        try {
+          await api.updateGlobalLocalSkillFromCenter(currentToolKey, skill.relative_path);
+          pulled++;
+        } catch {
+          failed++;
+        }
+      }
+      if (pulled > 0) {
+        toast.success(t("globalWorkspace.localSkills.batchPulled", { count: pulled }));
+      }
+      if (failed > 0) {
+        toast.error(t("globalWorkspace.localSkills.batchPullFailed", { count: failed }));
+      }
+      await Promise.all([refreshManagedSkills(), refreshTools(), loadLocalSkills()]);
+    } finally {
+      setBatchRunning(false);
+    }
+  };
+
+  const handleBatchAddPresets = async (presetIds: string[]) => {
+    if (!currentToolKey || presetIds.length === 0) return;
+    let added = 0;
+    let imported = 0;
+    let failed = 0;
+    for (const skill of selectedLocalSkills) {
+      let centerId = skill.center_skill_id;
+      const existingCenter = centerId ? managedById.get(centerId) : undefined;
+      if (!centerId) {
+        try {
+          centerId = await api.importGlobalLocalSkillToCenter(currentToolKey, skill.relative_path);
+          imported++;
+        } catch {
+          failed++;
+          continue;
+        }
+      }
+      for (const presetId of presetIds) {
+        if (existingCenter?.preset_ids.includes(presetId)) continue;
+        try {
+          await api.addSkillToPreset(centerId, presetId);
+          added++;
+        } catch {
+          failed++;
+        }
+      }
+    }
+    if (imported > 0) {
+      toast.success(t("globalWorkspace.localSkills.batchUploaded", { count: imported }));
+    }
+    if (added > 0) {
+      toast.success(t("mySkills.batchPresetAdded", { count: added }));
+    }
+    if (failed > 0) {
+      toast.error(t("mySkills.batchPresetFailed", { count: failed }));
+    }
+    await Promise.all([refreshManagedSkills(), refreshPresets(), refreshTools(), loadLocalSkills()]);
+  };
+
+  const handleBatchEditTags = async (adds: string[], removes: string[]) => {
+    let updated = 0;
+    let failed = 0;
+    for (const centerSkill of selectedCenterSkills) {
+      const removeSet = new Set(removes);
+      const nextTags = centerSkill.tags.filter((tag) => !removeSet.has(tag));
+      for (const tag of adds) {
+        if (!nextTags.includes(tag)) nextTags.push(tag);
+      }
+      const changed =
+        nextTags.length !== centerSkill.tags.length ||
+        nextTags.some((tag, index) => tag !== centerSkill.tags[index]);
+      if (!changed) continue;
+      try {
+        await api.setSkillTags(centerSkill.id, nextTags);
+        updated++;
+      } catch {
+        failed++;
+      }
+    }
+    if (updated > 0) {
+      toast.success(t("mySkills.batchTagsUpdated", { count: updated }));
+    }
+    if (failed > 0) {
+      toast.error(t("mySkills.batchTagsFailed", { count: failed }));
+    }
+    await Promise.all([refreshManagedSkills(), loadLocalSkills()]);
+  };
+
+  const handleToggleSingleSkillPreset = useCallback(
+    async (skill: ProjectSkill, preset: Preset) => {
+      if (!currentTool) return;
+      const busyKey = `${skill.relative_path}:${preset.id}`;
+      setTogglingPresetKey(busyKey);
+      try {
+        let centerId = skill.center_skill_id;
+        const existingCenter = centerId ? managedById.get(centerId) : undefined;
+        const alreadyInPreset = existingCenter?.preset_ids.includes(preset.id) ?? false;
+
+        if (!centerId) {
+          centerId = await api.importGlobalLocalSkillToCenter(currentTool.key, skill.relative_path);
+        }
+
+        if (alreadyInPreset) {
+          await api.removeSkillFromPreset(centerId, preset.id);
+          toast.success(`${skill.name} ${t("mySkills.disabledInPreset")}`);
+        } else {
+          await api.addSkillToPreset(centerId, preset.id);
+          toast.success(`${skill.name} ${t("mySkills.enabledInPreset")}`);
+        }
+        await Promise.all([refreshManagedSkills(), refreshPresets(), refreshTools(), loadLocalSkills()]);
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t("common.error")));
+      } finally {
+        setTogglingPresetKey(null);
+      }
+    },
+    [currentTool, loadLocalSkills, managedById, refreshManagedSkills, refreshPresets, refreshTools, t]
   );
 
   const handleBatchUnsync = async () => {
@@ -603,7 +863,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
       try {
         await api.importGlobalLocalSkillToCenter(currentTool.key, skill.relative_path);
         toast.success(t("globalWorkspace.localSkills.uploadedToast", { name: skill.name, agent: currentTool.display_name }));
-        await Promise.all([loadLocalSkills(), refreshManagedSkills()]);
+        await Promise.all([loadLocalSkills(), refreshManagedSkills(), refreshTools()]);
       } catch (error: unknown) {
         toast.error(getErrorMessage(error, t("common.error")));
       } finally {
@@ -611,7 +871,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
         setUploadConfirmSkill(null);
       }
     },
-    [currentTool, loadLocalSkills, refreshManagedSkills, t]
+    [currentTool, loadLocalSkills, refreshManagedSkills, refreshTools, t]
   );
 
   const handleDeleteLocalSkill = useCallback(
@@ -711,6 +971,87 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     await Promise.all([refreshManagedSkills(), refreshTools(), loadLocalSkills()]);
   }, [loadLocalSkills, refreshManagedSkills, refreshTools]);
 
+  const renderPresetBadges = (skill: ProjectSkill) => {
+    if (presets.length === 0) return null;
+    const center = skill.center_skill_id ? managedById.get(skill.center_skill_id) : undefined;
+    const assignedPresets = presets.filter((p) => center?.preset_ids.includes(p.id));
+    if (assignedPresets.length === 0) return null;
+
+    return assignedPresets.map((preset) => {
+      const iconOpt = getPresetIconOption(preset);
+      const Icon = iconOpt.icon;
+      return (
+        <span
+          key={preset.id}
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-medium",
+            iconOpt.activeClass,
+            iconOpt.colorClass
+          )}
+          title={preset.name}
+        >
+          <Icon className="h-2.5 w-2.5 shrink-0" />
+          <span className="max-w-[90px] truncate">{preset.name}</span>
+        </span>
+      );
+    });
+  };
+
+  const renderPresetPopoverButton = (skill: ProjectSkill, buttonClassName: string) => {
+    if (presets.length === 0) return null;
+    const center = skill.center_skill_id ? managedById.get(skill.center_skill_id) : undefined;
+    const assignedIds = new Set(center?.preset_ids ?? []);
+    const isLocalOnly = !skill.center_skill_id;
+
+    return (
+      <Popover
+        align="right"
+        label={t("globalWorkspace.localSkills.assignPresets")}
+        panelClassName="w-56"
+        triggerClassName={cn(
+          buttonClassName,
+          assignedIds.size > 0 && "text-accent-light"
+        )}
+        trigger={<Layers className="h-3.5 w-3.5" />}
+      >
+        {() => (
+          <div className="flex flex-col gap-1">
+            <div className="px-2 py-1 text-[11px] font-medium text-muted">
+              {isLocalOnly
+                ? t("globalWorkspace.localSkills.importAndAssignPreset")
+                : t("globalWorkspace.localSkills.assignPresets")}
+            </div>
+            {presets.map((preset) => {
+              const checked = assignedIds.has(preset.id);
+              const busy = togglingPresetKey === `${skill.relative_path}:${preset.id}`;
+              const iconOpt = getPresetIconOption(preset);
+              const Icon = iconOpt.icon;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleToggleSingleSkillPreset(skill, preset)}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-secondary transition-colors hover:bg-surface-hover disabled:opacity-50"
+                >
+                  {busy ? (
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted" />
+                  ) : checked ? (
+                    <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                  ) : (
+                    <span className="h-3.5 w-3.5 shrink-0" />
+                  )}
+                  <Icon className={cn("h-3.5 w-3.5 shrink-0", iconOpt.colorClass)} />
+                  <span className="min-w-0 flex-1 truncate">{preset.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Popover>
+    );
+  };
+
   const renderLocalSkillActions = (skill: ProjectSkill, variant: "grid" | "list") => {
     const uploadKey = `upload:${skill.relative_path}`;
     const pullKey = `pull:${skill.relative_path}`;
@@ -722,9 +1063,12 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     const removing = removingLocalSkillId === skill.relative_path;
     const buttonClassName = variant === "grid"
       ? "rounded-md px-2 py-1 text-[13px] font-medium text-muted transition-colors outline-none hover:bg-surface-hover hover:text-secondary disabled:opacity-50"
-      : "rounded-md p-0.5 text-muted transition-colors hover:bg-surface-hover hover:text-secondary disabled:opacity-50";
+      : "rounded-md p-1 text-muted transition-colors hover:bg-surface-hover hover:text-secondary disabled:opacity-50";
 
-    if (isInSync && !isManaged) return null;
+    const uploadTitle =
+      skill.sync_status === "project_only"
+        ? t("globalWorkspace.localSkills.importToLibrary")
+        : t("globalWorkspace.localSkills.upload");
 
     return (
       <>
@@ -758,7 +1102,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
             }}
             disabled={localActionKey === uploadKey}
             className={buttonClassName}
-            title={t("globalWorkspace.localSkills.upload")}
+            title={uploadTitle}
           >
             {localActionKey === uploadKey ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -768,6 +1112,8 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           </button>
         )}
 
+        {renderPresetPopoverButton(skill, buttonClassName)}
+
         {isManaged ? (
           <button
             onClick={(e) => {
@@ -776,12 +1122,12 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
             }}
             disabled={removing}
             title={t("globalWorkspace.localSkills.removeManaged")}
-            className={cn(buttonClassName, "hover:bg-red-500/10 hover:text-red-500")}
+            className={cn(buttonClassName, "hover:bg-amber-500/10 hover:text-amber-600 dark:hover:text-amber-400")}
           >
             {removing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Trash2 className="h-3.5 w-3.5" />
+              <Unlink className="h-3.5 w-3.5" />
             )}
           </button>
         ) : canDeleteLocal ? (
@@ -906,7 +1252,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           </div>
 
           <div className="flex min-w-0 flex-[2_1_520px] flex-wrap items-center justify-end gap-2">
-            <div className="relative w-full min-w-[220px] max-w-[320px]">
+            <div className="relative w-full min-w-[200px] max-w-[280px]">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
               <input
                 type="text"
@@ -919,6 +1265,39 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
                 spellCheck={false}
               />
             </div>
+
+            {localSkills.length > 0 && (
+              <div className="app-segmented app-toolbar-segmented shrink-0">
+                {(["all", "in_sync", "local_only", "out_of_sync"] as const).map((mode) => {
+                  const count = statusCounts[mode];
+                  if (mode === "out_of_sync" && count === 0 && statusFilter !== "out_of_sync") {
+                    return null;
+                  }
+                  const labelKey =
+                    mode === "all"
+                      ? "globalWorkspace.localSkills.filters.all"
+                      : mode === "in_sync"
+                        ? "globalWorkspace.localSkills.filters.inSync"
+                        : mode === "local_only"
+                          ? "globalWorkspace.localSkills.filters.localOnly"
+                          : "globalWorkspace.localSkills.filters.outOfSync";
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setStatusFilter(mode)}
+                      className={cn(
+                        "app-segmented-button inline-flex items-center gap-1",
+                        statusFilter === mode && "app-segmented-button-active"
+                      )}
+                    >
+                      <span>{t(labelKey)}</span>
+                      <span className="text-[11px] opacity-70 tabular-nums">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="app-segmented app-toolbar-segmented shrink-0">
               <button
@@ -1065,13 +1444,24 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
               ? t("globalWorkspace.localSkills.empty")
               : t("mySkills.noMatch")}
           </h3>
-          {localSkills.length === 0 && (
+          {localSkills.length === 0 ? (
             <button
               onClick={() => setAddDialogOpen(true)}
               className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-accent px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover"
             >
               <Plus className="h-3.5 w-3.5" />
               {t("globalWorkspace.addSkill")}
+            </button>
+          ) : (
+            <button
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("all");
+                setTagFilters(new Set());
+              }}
+              className="app-button-secondary mt-4"
+            >
+              {t("mySkills.clearFilters")}
             </button>
           )}
         </div>
@@ -1082,6 +1472,34 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
             selectedCount={selectedIds.size}
             isAllSelected={isAllSelected}
             actions={[
+              ...(selectedUploadable.length > 0
+                ? [{
+                    key: "upload",
+                    tone: "primary" as const,
+                    label: t("globalWorkspace.localSkills.batchUpload", { count: selectedUploadable.length }),
+                    icon: <Upload className="h-3.5 w-3.5" />,
+                    busy: batchRunning,
+                    onSelect: () => void handleBatchUpload(),
+                  }]
+                : []),
+              ...(selectedPullable.length > 0
+                ? [{
+                    key: "pull",
+                    label: t("globalWorkspace.localSkills.batchPull", { count: selectedPullable.length }),
+                    icon: <Download className="h-3.5 w-3.5" />,
+                    busy: batchRunning,
+                    onSelect: () => void handleBatchPull(),
+                  }]
+                : []),
+              ...(presets.length > 0 && selectedLocalSkills.length > 0
+                ? [{
+                    key: "presets",
+                    label: t("mySkills.batchAssignPresets", { count: selectedLocalSkills.length }),
+                    icon: <Layers className="h-3.5 w-3.5" />,
+                    busy: batchRunning,
+                    onSelect: () => setBatchPresetDialogOpen(true),
+                  }]
+                : []),
               ...(selectedUnsyncable.length > 0
                 ? [{
                     key: "unsync",
@@ -1089,6 +1507,17 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
                     icon: <Unlink className="h-3.5 w-3.5" />,
                     busy: batchRunning,
                     onSelect: () => setBatchUnsyncConfirm(true),
+                  }]
+                : []),
+            ]}
+            overflowActions={[
+              ...(selectedCenterSkills.length > 0
+                ? [{
+                    key: "tags",
+                    label: t("project.batchEditTags", { count: selectedCenterSkills.length }),
+                    icon: <Tag className="h-3.5 w-3.5" />,
+                    busy: batchRunning,
+                    onSelect: () => setBatchTagDialogOpen(true),
                   }]
                 : []),
               ...(selectedDeletable.length > 0
@@ -1134,6 +1563,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
                 title={skill.name}
                 description={skill.description || skill.relative_path}
                 tags={skill.tags.map((tag) => ({ label: tag, className: getTagColor(tag, allLocalTags) }))}
+                presetsSlot={renderPresetBadges(skill)}
                 status={statusMeta}
                 fileCount={skill.files.length}
                 active={isManaged}
@@ -1170,13 +1600,67 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
         description={localDetailSkill?.description}
         meta={
           localDetailSkill ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-medium", getLocalStatusMeta(t, localDetailSkill.sync_status).className)}>
-                {getLocalStatusMeta(t, localDetailSkill.sync_status).label}
-              </span>
-              <span className="rounded-full bg-surface-hover px-2.5 py-1 text-[12px] text-muted">
-                {localDetailSkill.relative_path}
-              </span>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-medium", getLocalStatusMeta(t, localDetailSkill.sync_status).className)}>
+                  {getLocalStatusMeta(t, localDetailSkill.sync_status).label}
+                </span>
+                <span className="rounded-full bg-surface-hover px-2.5 py-1 text-[12px] text-muted">
+                  {localDetailSkill.relative_path}
+                </span>
+                {localDetailSkill.sync_status === "project_only" && (
+                  <button
+                    type="button"
+                    disabled={localActionKey === `upload:${localDetailSkill.relative_path}`}
+                    onClick={() => void handleUploadLocalSkill(localDetailSkill)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-[12px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    {localActionKey === `upload:${localDetailSkill.relative_path}` ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Upload className="h-3 w-3" />
+                    )}
+                    {t("globalWorkspace.localSkills.importToLibrary")}
+                  </button>
+                )}
+              </div>
+
+              {presets.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[12px] text-muted">{t("sidebar.presets")}:</span>
+                  {presets.map((preset) => {
+                    const center = localDetailSkill.center_skill_id
+                      ? managedById.get(localDetailSkill.center_skill_id)
+                      : undefined;
+                    const active = center?.preset_ids.includes(preset.id) ?? false;
+                    const busy = togglingPresetKey === `${localDetailSkill.relative_path}:${preset.id}`;
+                    const iconOpt = getPresetIconOption(preset);
+                    const Icon = iconOpt.icon;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleToggleSingleSkillPreset(localDetailSkill, preset)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-medium transition-colors disabled:opacity-50",
+                          active
+                            ? `${iconOpt.activeClass} ${iconOpt.colorClass}`
+                            : "border-border-subtle text-faint hover:border-border hover:text-muted"
+                        )}
+                      >
+                        {busy ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <Icon className="h-3 w-3" />
+                        )}
+                        <span className="max-w-[140px] truncate">{preset.name}</span>
+                        {active && <Check className="h-3 w-3 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : null
         }
@@ -1231,6 +1715,28 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           <div className="mt-12 text-center text-[13px] text-muted">{t("common.documentMissing")}</div>
         )}
       </DetailSheet>
+
+      <BatchPresetDialog
+        open={batchPresetDialogOpen}
+        skills={selectedPresetCandidates}
+        presets={presets}
+        note={
+          selectedUnimportedCount > 0
+            ? t("globalWorkspace.localSkills.batchPresetImportNote", { count: selectedUnimportedCount })
+            : undefined
+        }
+        onClose={() => setBatchPresetDialogOpen(false)}
+        onApply={handleBatchAddPresets}
+      />
+
+      <BatchTagDialog
+        open={batchTagDialogOpen}
+        skills={selectedCenterSkills}
+        allTags={allGlobalTags}
+        note={t("project.batchTagScopeNote")}
+        onClose={() => setBatchTagDialogOpen(false)}
+        onApply={handleBatchEditTags}
+      />
 
       <ConfirmDialog
         open={!!uploadConfirmSkill}
@@ -1297,4 +1803,3 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
     </div>
   );
 }
-

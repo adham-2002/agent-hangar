@@ -51,6 +51,7 @@ import { activeFilterChips, type FilterChip } from "../lib/filterChips";
 import { MultiSelectToolbar } from "../components/MultiSelectToolbar";
 import { BatchTagDialog } from "../components/BatchTagDialog";
 import { BatchSyncAgentDialog } from "../components/BatchSyncAgentDialog";
+import { BatchPresetDialog } from "../components/BatchPresetDialog";
 import { SyncDots } from "../components/SyncDots";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { CardActionMenu } from "../components/CardActionMenu";
@@ -66,6 +67,7 @@ import * as api from "../lib/tauri";
 import { getTagColor, pruneStaleTagFilters, UNTAGGED_FILTER } from "../lib/skillTags";
 import type {
   ManagedSkill,
+  Preset,
   ToolInfo,
   GitBackupStatus,
   SkillToolToggle,
@@ -191,6 +193,7 @@ export function MySkills() {
     viewedPreset: lastViewedPreset,
     setViewedPresetId,
     activePreset,
+    presets,
     tools,
     managedSkills: skills,
     refreshPresets,
@@ -270,6 +273,8 @@ export function MySkills() {
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
   const [batchTagDialogOpen, setBatchTagDialogOpen] = useState(false);
   const [batchSyncDialogOpen, setBatchSyncDialogOpen] = useState(false);
+  const [batchPresetDialogOpen, setBatchPresetDialogOpen] = useState(false);
+  const [togglingDetailPresetId, setTogglingDetailPresetId] = useState<string | null>(null);
   const [batchToggling, setBatchToggling] = useState(false);
   const [checkingAll, setCheckingAll] = useState(false);
   const [checkingSkillId, setCheckingSkillId] = useState<string | null>(null);
@@ -564,7 +569,7 @@ export function MySkills() {
       effectiveFilter,
       viewedPreset?.id ?? null,
     ]),
-    escapeEnabled: !batchTagDialogOpen && !batchSyncDialogOpen && !batchDeleteConfirm,
+    escapeEnabled: !batchTagDialogOpen && !batchSyncDialogOpen && !batchPresetDialogOpen && !batchDeleteConfirm,
   });
 
   // Selected skills with no row on screen: the skills of a Source collapsed
@@ -1032,6 +1037,50 @@ export function MySkills() {
       toast.error(t("mySkills.batchSyncFailed", { count: failed }));
     }
     await Promise.all([refreshManagedSkills(), refreshTools()]);
+  };
+
+  const handleBatchAddPresets = async (presetIds: string[]) => {
+    const selectedSkillsList = skills.filter((s) => selectedIds.has(s.id));
+    let added = 0;
+    let failed = 0;
+    for (const skill of selectedSkillsList) {
+      for (const presetId of presetIds) {
+        if (skill.preset_ids.includes(presetId)) continue;
+        try {
+          await api.addSkillToPreset(skill.id, presetId);
+          added++;
+        } catch {
+          failed++;
+        }
+      }
+    }
+    if (added > 0) {
+      toast.success(t("mySkills.batchPresetAdded", { count: added }));
+    }
+    if (failed > 0) {
+      toast.error(t("mySkills.batchPresetFailed", { count: failed }));
+    }
+    await Promise.all([refreshManagedSkills(), refreshPresets()]);
+  };
+
+  const handleToggleDetailPreset = async (preset: Preset) => {
+    if (!selectedSkill) return;
+    setTogglingDetailPresetId(preset.id);
+    try {
+      const enabledInPreset = selectedSkill.preset_ids.includes(preset.id);
+      if (enabledInPreset) {
+        await api.removeSkillFromPreset(selectedSkill.id, preset.id);
+        toast.success(`${selectedSkill.name} ${t("mySkills.disabledInPreset")}`);
+      } else {
+        await api.addSkillToPreset(selectedSkill.id, preset.id);
+        toast.success(`${selectedSkill.name} ${t("mySkills.enabledInPreset")}`);
+      }
+      await Promise.all([refreshManagedSkills(), refreshPresets()]);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t("common.error")));
+    } finally {
+      setTogglingDetailPresetId(null);
+    }
   };
 
   const handleBatchRefresh = async (ids?: string[]) => {
@@ -1810,6 +1859,14 @@ export function MySkills() {
               icon: <Share2 className="h-3.5 w-3.5" />,
               onSelect: () => setBatchSyncDialogOpen(true),
             },
+            ...(presets.length > 0
+              ? [{
+                  key: "presets",
+                  label: t("mySkills.batchAssignPresets", { count: selectedIds.size }),
+                  icon: <Layers className="h-3.5 w-3.5" />,
+                  onSelect: () => setBatchPresetDialogOpen(true),
+                }]
+              : []),
             {
               key: "tags",
               label: t("mySkills.batchEditTags", { count: selectedIds.size }),
@@ -1980,6 +2037,17 @@ export function MySkills() {
                         setBatchSyncDialogOpen(true);
                       },
                     },
+                    ...(presets.length > 0
+                      ? [{
+                          key: "presets",
+                          label: t("mySkills.batchAssignPresets", { count: groupIds.length }),
+                          icon: <Layers className="h-3.5 w-3.5" />,
+                          onSelect: () => {
+                            selectSourceGroup(groupIds);
+                            setBatchPresetDialogOpen(true);
+                          },
+                        }]
+                      : []),
                     {
                       key: "tags",
                       label: t("mySkills.batchEditTags", { count: groupIds.length }),
@@ -2631,6 +2699,9 @@ export function MySkills() {
         togglingTool={togglingToolKey}
         onToggleTool={handleToggleSkillTool}
         isActivePreset={Boolean(viewedPreset && viewedPreset.id === activePreset?.id)}
+        presets={presets}
+        togglingPresetId={togglingDetailPresetId}
+        onTogglePreset={(preset) => void handleToggleDetailPreset(preset)}
         projects={projects}
         onProjectsChanged={refreshProjects}
         onEdit={selectedSkill ? () => setSkillEditor({ kind: "edit", skill: selectedSkill }) : undefined}
@@ -2756,6 +2827,14 @@ export function MySkills() {
         tools={tools}
         onClose={() => setBatchSyncDialogOpen(false)}
         onApply={handleBatchSyncAgents}
+      />
+
+      <BatchPresetDialog
+        open={batchPresetDialogOpen}
+        skills={skills.filter((s) => selectedIds.has(s.id))}
+        presets={presets}
+        onClose={() => setBatchPresetDialogOpen(false)}
+        onApply={handleBatchAddPresets}
       />
     </div>
   );

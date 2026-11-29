@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Check,
   Folder,
   ChevronDown,
   ChevronUp,
   Github,
   HardDrive,
   Globe,
+  Loader2,
   Pencil,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../utils";
+import { getPresetIconOption } from "../lib/presetIcons";
 import {
   checkSkillDraft,
   getSkillDocument,
   getSourceSkillDocument,
   getSkillSourceDiff,
   type ManagedSkill,
+  type Preset,
   type Project,
   type SkillDocument,
   type SkillFinding,
@@ -41,6 +45,9 @@ interface Props {
   onToggleTool?: (tool: string, enabled: boolean) => void;
   /** Whether `toolToggles` belong to the active preset, the only one that deploys. */
   isActivePreset: boolean;
+  presets?: Preset[];
+  togglingPresetId?: string | null;
+  onTogglePreset?: (preset: Preset) => void;
   projects?: Project[];
   onProjectsChanged?: () => void;
   /** Opens the SKILL.md editor; without it the panel is read-only. */
@@ -55,6 +62,9 @@ export function SkillDetailPanel({
   togglingTool,
   onToggleTool,
   isActivePreset,
+  presets,
+  togglingPresetId,
+  onTogglePreset,
   projects,
   onProjectsChanged,
   onEdit,
@@ -80,6 +90,9 @@ export function SkillDetailPanel({
       togglingTool={togglingTool}
       onToggleTool={onToggleTool}
       isActivePreset={isActivePreset}
+      presets={presets}
+      togglingPresetId={togglingPresetId}
+      onTogglePreset={onTogglePreset}
       projects={projects}
       onProjectsChanged={onProjectsChanged}
       onEdit={onEdit}
@@ -95,6 +108,9 @@ function SkillDetailPanelContent({
   togglingTool,
   onToggleTool,
   isActivePreset,
+  presets,
+  togglingPresetId,
+  onTogglePreset,
   projects,
   onProjectsChanged,
   onEdit,
@@ -107,6 +123,9 @@ function SkillDetailPanelContent({
   onToggleTool?: (tool: string, enabled: boolean) => void;
   /** Whether `toolToggles` belong to the active preset, the only one that deploys. */
   isActivePreset: boolean;
+  presets?: Preset[];
+  togglingPresetId?: string | null;
+  onTogglePreset?: (preset: Preset) => void;
   projects?: Project[];
   onProjectsChanged?: () => void;
   onEdit?: () => void;
@@ -272,6 +291,39 @@ function SkillDetailPanelContent({
           {skill.central_path}
         </span>
       </div>
+      {presets && presets.length > 0 && onTogglePreset && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="text-[12px] text-muted">{t("sidebar.presets")}:</span>
+          {presets.map((preset) => {
+            const active = skill.preset_ids.includes(preset.id);
+            const busy = togglingPresetId === preset.id;
+            const iconOpt = getPresetIconOption(preset);
+            const Icon = iconOpt.icon;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                disabled={busy}
+                onClick={() => onTogglePreset(preset)}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-medium transition-colors disabled:opacity-50",
+                  active
+                    ? `${iconOpt.activeClass} ${iconOpt.colorClass}`
+                    : "border-border-subtle text-faint hover:border-border hover:text-muted"
+                )}
+              >
+                {busy ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Icon className="h-3 w-3" />
+                )}
+                <span className="max-w-[140px] truncate">{preset.name}</span>
+                {active && <Check className="h-3 w-3 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {metadataItems.length > 0 && (
         <div className="mt-4 rounded-xl border border-border-subtle bg-surface/70">
           <button

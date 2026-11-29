@@ -870,7 +870,7 @@ export const getGlobalLocalSkillDocument = (agent: string, skillRelativePath: st
   invoke<ProjectSkillDocument>("get_global_local_skill_document", { agent, skillRelativePath });
 
 export const importGlobalLocalSkillToCenter = (agent: string, skillRelativePath: string) =>
-  invoke<void>("import_global_local_skill_to_center", { agent, skillRelativePath });
+  invoke<string>("import_global_local_skill_to_center", { agent, skillRelativePath });
 
 export const updateGlobalLocalSkillFromCenter = (agent: string, skillRelativePath: string) =>
   invoke<void>("update_global_local_skill_from_center", { agent, skillRelativePath });
