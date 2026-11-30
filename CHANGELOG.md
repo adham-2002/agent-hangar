@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.54.0] - 2026-11-30
+
+### Release Overview
+- In-app skill quality repair: instant mechanical auto-fix for formatting errors, and one-click AI repair using Claude CLI for descriptions and names.
+
+### User-facing
+- **Mechanical Auto-Fix** — Instantly repair YAML syntax errors (unescaped colons and quotes in descriptions), invisible/zero-width Unicode characters, and missing names derived from folder slugs with one click in the Skill Editor.
+- **Fix with AI via Claude CLI** — One-click AI assistance in the Skill Editor: Claude inspects active lint problems and drafts or rewrites concise, high-quality skill names and descriptions tailored for agent discovery.
+- **Enhanced Windows CLI support** — Seamlessly detect npm global CLI wrappers (`claude.cmd`) on Windows workstations.
 ## [1.53.0] - 2026-11-29
 
 ### Release Overview

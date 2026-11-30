@@ -338,19 +338,23 @@ fn local_target(raw: &str) -> Option<String> {
     (path.contains('/') || path.contains('\\') || path.contains('.')).then_some(path)
 }
 
+/// Whether `c` is one a reader cannot see: zero-width and joiner characters,
+/// text direction overrides and Unicode tag characters.
+pub(crate) fn is_hidden_char(c: char) -> bool {
+    matches!(c,
+        '\u{200B}'..='\u{200F}'
+        | '\u{202A}'..='\u{202E}'
+        | '\u{2060}'..='\u{2064}'
+        | '\u{2066}'..='\u{2069}'
+        | '\u{FEFF}'
+        | '\u{E0000}'..='\u{E007F}')
+}
+
 /// Characters a reader cannot see: zero-width and joiner characters, text
 /// direction overrides and Unicode tag characters. They can hide text from a
 /// person reviewing a skill while the agent still reads it.
 fn invisible_chars(content: &str) -> Option<Finding> {
-    let is_hidden = |c: char| {
-        matches!(c,
-            '\u{200B}'..='\u{200F}'
-            | '\u{202A}'..='\u{202E}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{2069}'
-            | '\u{FEFF}'
-            | '\u{E0000}'..='\u{E007F}')
-    };
+    let is_hidden = is_hidden_char;
     let body = content.strip_prefix('\u{feff}').unwrap_or(content);
     let count = body.chars().filter(|&c| is_hidden(c)).count();
     if count == 0 {

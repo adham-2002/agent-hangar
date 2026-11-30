@@ -22,7 +22,7 @@ pub const LONG_TIMEOUT: Duration = Duration::from_secs(300);
 pub const SHORT_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[cfg(target_os = "windows")]
-const EXECUTABLE_NAMES: &[&str] = &["claude.exe"];
+const EXECUTABLE_NAMES: &[&str] = &["claude.exe", "claude.cmd"];
 #[cfg(not(target_os = "windows"))]
 const EXECUTABLE_NAMES: &[&str] = &["claude"];
 
@@ -75,8 +75,23 @@ pub struct RawOutput {
 /// a large result (the plugin catalog runs to megabytes) cannot fill a pipe and
 /// deadlock the child.
 pub fn run(exe: &Path, args: &[String], timeout: Duration) -> Result<RawOutput, AppError> {
-    let mut child = base_command(exe)
-        .args(args)
+    run_in(exe, args, timeout, None)
+}
+
+/// [`run`] in a chosen working directory. A one-shot prompt has no business
+/// reading whatever project the app happened to be started from.
+pub fn run_in(
+    exe: &Path,
+    args: &[String],
+    timeout: Duration,
+    cwd: Option<&Path>,
+) -> Result<RawOutput, AppError> {
+    let mut command = base_command(exe);
+    command.args(args);
+    if let Some(dir) = cwd {
+        command.current_dir(dir);
+    }
+    let mut child = command
         .spawn()
         .map_err(|e| AppError::io(format!("Could not start {}: {e}", exe.display())))?;
 

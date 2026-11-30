@@ -5,7 +5,10 @@ import { cleanup, mount } from "../test-utils/mount";
 import { SourceGroupHeader } from "./SourceGroupHeader";
 import type { ManagedSkill, ToolInfo } from "../lib/tauri";
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+  initReactI18next: { type: "3rdParty", init: () => {} },
+}));
 
 const skill = (id: string, tools: string[]) =>
   ({ id, name: id, targets: tools.map((tool) => ({ tool })) }) as unknown as ManagedSkill;

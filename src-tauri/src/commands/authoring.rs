@@ -14,6 +14,7 @@ use crate::core::central_repo;
 use crate::core::error::AppError;
 use crate::core::installer;
 use crate::core::repo_lock::RepoLock;
+use crate::core::skill_fix::{self, AutoFix};
 use crate::core::skill_lint::{self, Finding, LibrarySkill};
 use crate::core::skill_store::SkillStore;
 
@@ -148,6 +149,50 @@ pub async fn check_skill_draft(
             None => None,
         };
         Ok(skill_lint::check_content(&content, dir.as_deref()))
+    })
+    .await?
+}
+
+/// Auto-fix mechanical problems in a draft (YAML quoting, hidden Unicode, missing name).
+#[tauri::command]
+pub async fn auto_fix_skill_draft(
+    content: String,
+    fallback_name: Option<String>,
+) -> Result<AutoFix, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(skill_fix::auto_fix(&content, fallback_name.as_deref()))
+    })
+    .await?
+}
+
+/// Ask Claude to draft or rewrite a skill's description and missing name.
+#[tauri::command]
+pub async fn fix_skill_draft_with_ai(
+    content: String,
+    skill_name: String,
+    problems: Vec<String>,
+) -> Result<String, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        skill_fix::fix_with_ai(&content, &skill_name, &problems, |prompt| {
+            let exe = crate::core::claude_cli::find_claude()
+                .ok_or_else(|| AppError::not_found("Claude CLI is not installed or not found on PATH"))?;
+            let output = crate::core::claude_cli::run(
+                &exe,
+                &["-p".to_string(), prompt.to_string()],
+                std::time::Duration::from_secs(90),
+            )?;
+            if !output.success {
+                let err_msg = if !output.stderr.trim().is_empty() {
+                    output.stderr.trim().to_string()
+                } else {
+                    output.stdout.trim().to_string()
+                };
+                return Err(AppError::internal(format!(
+                    "Claude returned an error: {err_msg}"
+                )));
+            }
+            Ok(output.stdout)
+        })
     })
     .await?
 }

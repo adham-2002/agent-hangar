@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, FilePen, Loader2, X } from "lucide-react";
+import { AlertTriangle, FilePen, Loader2, Sparkles, Wrench, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { cn } from "../utils";
@@ -34,6 +34,18 @@ interface Props {
   onSaved: (skillId: string) => void | Promise<void>;
 }
 
+function parseFrontmatterFields(markdown: string): { name?: string; description?: string } {
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) return {};
+  const yaml = match[1];
+  const nameMatch = yaml.match(/^name:\s*(?:["'](.*?)["']|(.*))$/m);
+  const descMatch = yaml.match(/^description:\s*(?:["']([\s\S]*?)["']|(.*))$/m);
+  return {
+    name: nameMatch ? (nameMatch[1] ?? nameMatch[2])?.trim() : undefined,
+    description: descMatch ? (descMatch[1] ?? descMatch[2])?.trim() : undefined,
+  };
+}
+
 export function SkillEditorDialog({ mode, onClose, onSaved }: Props) {
   if (!mode) return null;
   const key = mode.kind === "edit" ? `edit:${mode.skill.id}` : "create";
@@ -53,6 +65,7 @@ function Editor({ mode, onClose, onSaved }: { mode: SkillEditorMode } & Omit<Pro
   const [findings, setFindings] = useState<SkillFinding[]>([]);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const [view, setView] = useState<"write" | "preview">("write");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const requestRef = useRef(0);
@@ -114,6 +127,48 @@ function Editor({ mode, onClose, onSaved }: { mode: SkillEditorMode } & Omit<Pro
   const nameOk = editing ? true : isSpecName(name);
   const hasErrors = findings.some((f) => f.severity === "error");
   const canSave = loaded && !saving && !checking && nameOk && !hasErrors && (editing ? dirty : true);
+
+  const handleAutoFix = async () => {
+    try {
+      const fallbackName = editing?.name ?? (name || null);
+      const res = await api.autoFixSkillDraft(draft, fallbackName);
+      if (res.fixes.length === 0) {
+        toast.info(t("authoring.autoFixNoChanges"));
+        return;
+      }
+      if (editing) {
+        setContent(res.content);
+      } else {
+        const fields = parseFrontmatterFields(res.content);
+        if (fields.name) setName(fields.name);
+        if (fields.description) setDescription(fields.description);
+      }
+      toast.success(t("authoring.autoFixApplied", { count: res.fixes.length }));
+    } catch (e) {
+      toast.error(getErrorMessage(e, t("common.error")));
+    }
+  };
+
+  const handleAiFix = async () => {
+    setFixing(true);
+    try {
+      const skillName = editing?.name ?? (name || "untitled-skill");
+      const codes = findings.map((f) => f.code);
+      const fixed = await api.fixSkillDraftWithAi(draft, skillName, codes);
+      if (editing) {
+        setContent(fixed);
+      } else {
+        const fields = parseFrontmatterFields(fixed);
+        if (fields.name) setName(fields.name);
+        if (fields.description) setDescription(fields.description);
+      }
+      toast.success(t("authoring.aiFixApplied"));
+    } catch (e) {
+      toast.error(getErrorMessage(e, t("authoring.aiFixFailed")));
+    } finally {
+      setFixing(false);
+    }
+  };
 
   const save = async () => {
     if (!canSave) return;
@@ -251,12 +306,38 @@ function Editor({ mode, onClose, onSaved }: { mode: SkillEditorMode } & Omit<Pro
         </div>
 
         <div className="mt-3 border-t border-border-subtle pt-3">
-          <div className="mb-3 min-h-[20px]" aria-live="polite">
-            {findings.length > 0 ? (
-              <SkillFindings findings={findings} className="max-h-28 overflow-y-auto" />
-            ) : loaded && !checking ? (
-              <p className="text-[12px] text-muted">{t("authoring.noFindings")}</p>
-            ) : null}
+          <div className="mb-3 flex items-start justify-between gap-3 min-h-[20px]" aria-live="polite">
+            <div className="flex-1 min-w-0">
+              {findings.length > 0 ? (
+                <SkillFindings findings={findings} className="max-h-28 overflow-y-auto" />
+              ) : loaded && !checking ? (
+                <p className="text-[12px] text-muted">{t("authoring.noFindings")}</p>
+              ) : null}
+            </div>
+            {findings.length > 0 && loaded && (
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleAutoFix()}
+                  disabled={fixing || saving || checking}
+                  className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-hover px-2.5 py-1 text-[11px] font-medium text-secondary transition-colors hover:text-primary disabled:opacity-50"
+                  title={t("authoring.autoFixHint")}
+                >
+                  <Wrench className="h-3 w-3" />
+                  {t("authoring.autoFix")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAiFix()}
+                  disabled={fixing || saving || checking}
+                  className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent hover:bg-accent/20 transition-colors disabled:opacity-50"
+                  title={t("authoring.fixWithAiHint")}
+                >
+                  {fixing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                  {fixing ? t("authoring.fixingWithAi") : t("authoring.fixWithAi")}
+                </button>
+              </div>
+            )}
           </div>
           {confirmDiscard ? (
             <div className="flex items-center justify-end gap-2">

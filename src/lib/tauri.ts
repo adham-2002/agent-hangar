@@ -1082,6 +1082,17 @@ export const getPresetSummary = (presetId: string) =>
 export const checkSkillDraft = (content: string, skillId?: string | null) =>
   invoke<SkillFinding[]>("check_skill_draft", { content, skillId: skillId ?? null });
 
+export interface AutoFixResult {
+  content: string;
+  fixes: string[];
+}
+
+export const autoFixSkillDraft = (content: string, fallbackName?: string | null) =>
+  invoke<AutoFixResult>("auto_fix_skill_draft", { content, fallbackName: fallbackName ?? null });
+
+export const fixSkillDraftWithAi = (content: string, skillName: string, problems: string[]) =>
+  invoke<string>("fix_skill_draft_with_ai", { content, skillName, problems });
+
 export const createSkill = (name: string, description: string, body: string) =>
   invoke<{ skill_id: string; name: string }>("create_skill", { name, description, body });
 

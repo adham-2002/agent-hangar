@@ -1545,7 +1545,16 @@
     "created": "已创建 {{name}}。为某个智能体启用后即可使用。",
     "discardPrompt": "放弃你的修改？",
     "keepEditing": "继续编辑",
-    "discard": "放弃"
+    "discard": "放弃",
+    "autoFix": "自动修复",
+    "autoFixHint": "自动修复 YAML 引号、不可见字符和缺失的技能名称",
+    "autoFixApplied": "已应用 {{count}} 项自动修复",
+    "autoFixNoChanges": "未能自动修复任何项",
+    "fixWithAi": "AI 修复",
+    "fixingWithAi": "Claude 正在修复...",
+    "fixWithAiHint": "让 Claude 重写或改进技能描述与名称",
+    "aiFixApplied": "已应用 AI 修复建议",
+    "aiFixFailed": "AI 修复失败"
   },
   "quality": {
     "panelTitle": "质量检查",

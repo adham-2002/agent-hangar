@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   createSkill: vi.fn(),
   saveSkillDocument: vi.fn(),
   getSkillDocument: vi.fn(),
+  autoFixSkillDraft: vi.fn(),
+  fixSkillDraftWithAi: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
@@ -120,5 +122,30 @@ describe("SkillEditorDialog", () => {
     await act(async () => button("authoring.save").click());
     expect(api.saveSkillDocument).toHaveBeenCalledWith("s1", "---\nname: mine\n---\nNew\n");
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("offers auto-fix and AI-fix when there are findings", async () => {
+    api.autoFixSkillDraft.mockResolvedValue({ content: "---\nname: mine\n---\nAutoFixed\n", fixes: ["yaml_quoted"] });
+    api.fixSkillDraftWithAi.mockResolvedValue("---\nname: mine\ndescription: AI description\n---\nAI body\n");
+    api.checkSkillDraft.mockResolvedValue([{ code: "description_missing", severity: "warning", message: "m", params: {} }]);
+
+    const c = mount(<SkillEditorDialog mode={{ kind: "edit", skill: local }} onClose={vi.fn()} onSaved={vi.fn()} />);
+    await settle();
+    const area = c.querySelector("textarea")!;
+    await type(area, "---\nname: mine\n---\nChanged\n");
+    await settle();
+
+    const autoFixBtn = button("authoring.autoFix");
+    expect(autoFixBtn).toBeDefined();
+    await act(async () => autoFixBtn.click());
+    expect(api.autoFixSkillDraft).toHaveBeenCalled();
+    expect(area.value).toContain("AutoFixed");
+    await settle();
+
+    const aiFixBtn = button("authoring.fixWithAi");
+    expect(aiFixBtn).toBeDefined();
+    await act(async () => aiFixBtn.click());
+    expect(api.fixSkillDraftWithAi).toHaveBeenCalled();
+    expect(area.value).toContain("AI description");
   });
 });
