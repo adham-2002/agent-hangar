@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { StatusBanner } from "./StatusBanner";
@@ -60,7 +60,12 @@ export function Layout() {
                 tone="danger"
               />
             ) : null}
-            <Outlet />
+            {/* Each route view is loaded on demand (see App.tsx); only the
+                content area blanks out while its chunk loads, so the
+                sidebar and command palette stay interactive. */}
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
           </div>
         </div>
       </div>

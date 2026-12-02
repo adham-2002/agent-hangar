@@ -5,7 +5,9 @@ Agent Hangar's source is built on
 (MIT). This is how to check that project for new commits and bring the useful
 ones into Agent Hangar's code without breaking its own changes. It applies only
 inside an Agent Hangar checkout: a repo with `scripts/upstream.mjs` and an
-`upstream` git remote. The full guide is `docs/UPSTREAM.md` in that repo.
+`upstream` git remote. This is a condensed copy; the full guide (same steps,
+no "applies only inside a checkout" framing) is `docs/UPSTREAM.md` in that
+repo — keep the two in sync.
 
 ## 1. Pull the original project's code
 

@@ -13,7 +13,12 @@
     "newPreset": "Nuevo preset",
     "projects": "Espacios de trabajo de proyecto",
     "addProject": "Vincular proyecto",
-    "settings": "Ajustes"
+    "settings": "Ajustes",
+    "plugins": "Plugins",
+    "insights": "Insights",
+    "memory": "Memoria",
+    "presetLoad": "Unos {{tokens}} tokens cada sesión · {{clashes}} conflictos",
+    "insightsTodo": "{{count}} cosas que vale la pena hacer en Insights"
   },
   "help": {
     "eyebrow": "Guía",
@@ -213,7 +218,8 @@
       "remoteOnly": "Actualizaciones de tus otros dispositivos",
       "remoteOnlyDesc": "{{remote}} actualización(es) fueron enviadas por tus otros dispositivos. Al sincronizar se combinan en esta máquina — aquí no se sube ni se sobrescribe nada.",
       "synced": "Respaldado",
-      "syncedDesc": "Última instantánea visible: {{when}}."
+      "syncedDesc": "Última instantánea visible: {{when}}.",
+      "syncedAt": "Última copia de seguridad {{when}}."
     },
     "subtitle": "Conéctate una vez y luego haz copias de seguridad o restaura tu biblioteca de skills desde un solo lugar.",
     "summary": {
@@ -382,8 +388,11 @@
       "summary": {
         "binary": "Archivo binario modificado",
         "permission_only": "Solo cambiaron los permisos del archivo",
-        "too_large": "El archivo cambió pero es demasiado grande para vista previa"
-      }
+        "too_large": "El archivo cambió pero es demasiado grande para vista previa",
+        "omitted": "Archivo cambiado; demasiados cambios para cargar su contenido aquí"
+      },
+      "collapsedHint": "{{count}} archivos cambiados. Haz clic en un archivo para ver sus cambios.",
+      "truncated": "Mostrando los primeros {{count}} archivos cambiados; hay más archivos cambiados. Actualizar aplica todos los cambios."
     },
     "sourceDiffUnavailable": "El contenido de origen no está disponible en este momento",
     "sourceFilter": {
@@ -391,7 +400,8 @@
       "git": "Git",
       "import": "Importado",
       "local": "Local",
-      "skillssh": "skills.sh"
+      "skillssh": "skills.sh",
+      "website": "Sitio web"
     },
     "sourceRef": "Origen",
     "sourceResolved": "Origen resuelto",
@@ -421,7 +431,10 @@
       "tagName": "Nombre de etiqueta",
       "tagRenamed": "Etiqueta renombrada",
       "tagsUpdated": "Etiquetas actualizadas",
-      "untagged": "Sin etiquetas"
+      "untagged": "Sin etiquetas",
+      "showAll": "Mostrar los {{count}}",
+      "showFewer": "Mostrar menos",
+      "foldedSelected": "({{count}} seleccionadas)"
     },
     "targetClickInstall": "Haz clic para instalar",
     "targetClickUninstall": "Haz clic para desinstalar",
@@ -462,7 +475,105 @@
       "updating": "Actualizando"
     },
     "viewDoc": "Ver documentos",
-    "viewUpdates": "Ver"
+    "viewUpdates": "Ver",
+    "agentTogglePendingSync": "Sincronización pendiente",
+    "agentTogglePendingSyncHint": "Habilitado en este preset pero aún no desplegado a este agente. Haz clic para desplegarlo.",
+    "groupBySource": "Agrupar por origen",
+    "sourcePicker": {
+      "label": "Origen",
+      "clear": "Quitar filtro de origen",
+      "unknownSource": "Sin clasificar"
+    },
+    "notShownCount": "({{count}} no mostrados)",
+    "batchDeleteConfirmWithHidden": "¿Eliminar {{count}} skills seleccionados permanentemente, incluyendo {{hidden}} no mostrados en la lista? Esto elimina sus archivos de la biblioteca, sus enlaces de preset, sus copias en cada agente y las copias sin cambios en tus espacios de trabajo de proyecto. Las copias de proyecto que editaste se conservan.",
+    "deleteLeftBehind_one": "Se dejó {{count}} copia en el disco",
+    "deleteLeftBehind_other": "Se dejaron {{count}} copias en el disco",
+    "batchAssignPresets": "Presets ({{count}})",
+    "batchPresetAdded": "Se agregaron {{count}} asignaciones de skill a preset",
+    "batchPresetFailed": "{{count}} asignaciones de preset fallaron",
+    "batchPresetDialog": {
+      "title": "Agregar {{count}} skills a presets",
+      "description": "Elige los presets de destino. Solo se agregan los skills que aún no están en un preset — quita uno a la vez desde un preset o el detalle del skill.",
+      "apply": "Agregar {{count}}",
+      "noPresets": "Todavía no tienes presets.",
+      "allAssigned": "Cada skill seleccionado ya está en este preset"
+    },
+    "sourceGroup": {
+      "select": "Seleccionar todos los skills de {{source}}",
+      "actions": "Acciones para {{source}}",
+      "agentAdd": "{{agent}}: {{deployed}} de {{total}} instalados · haz clic para instalar todos",
+      "agentRemove": "{{agent}}: los {{total}} instalados · haz clic para quitar todos",
+      "packInstalled_one": "Se instaló {{count}} skill de {{source}} en {{agent}}",
+      "packInstalled_other": "Se instalaron {{count}} skills de {{source}} en {{agent}}",
+      "packRemoved_one": "Se quitó {{count}} skill de {{source}} de {{agent}}",
+      "packRemoved_other": "Se quitaron {{count}} skills de {{source}} de {{agent}}",
+      "packFailed_one": "{{count}} skill no se pudo actualizar en {{agent}}",
+      "packFailed_other": "{{count}} skills no se pudieron actualizar en {{agent}}"
+    },
+    "pluginPacks": {
+      "title": "Plugins de Claude Code",
+      "hint": "Packs instalados como plugins de Claude Code. Claude Code administra sus skills; actívalo o desactívalo aquí.",
+      "badge": "Plugin",
+      "alsoInLibrary": "También en tu biblioteca",
+      "alsoPlugin": "También un plugin",
+      "toggle": "Activar o desactivar {{name}} en Claude Code",
+      "openInPlugins": "Abrir en Plugins",
+      "noSkills": "Este plugin no incluye skills.",
+      "managedByClaude": "Administrado por Claude Code. Los cambios se aplican a las nuevas sesiones de Claude Code.",
+      "turnedOn": "{{name}} activado para las nuevas sesiones de Claude Code",
+      "turnedOff": "{{name}} desactivado para las nuevas sesiones de Claude Code"
+    },
+    "duplicatePack": {
+      "title": "{{source}} está instalado dos veces para Claude Code: como skills de la biblioteca y como el plugin {{plugin}}",
+      "description_one": "Claude Code carga {{count}} skill dos veces: {{names}}",
+      "description_other": "Claude Code carga {{count}} skills dos veces: {{names}}",
+      "disablePlugin": "Desactivar plugin",
+      "removeLibrary_one": "Quitar {{count}} skill de la biblioteca de Claude Code",
+      "removeLibrary_other": "Quitar {{count}} skills de la biblioteca de Claude Code"
+    },
+    "presetEmpty": {
+      "title": "Todavía no hay nada habilitado en este preset",
+      "hint": "Muestra todos los skills para elegir los que este preset debe habilitar.",
+      "showAll": "Mostrar todos los skills"
+    },
+    "packCard": {
+      "more": "+{{count}} más",
+      "less": "Mostrar menos",
+      "updates_one": "{{count}} actualización",
+      "updates_other": "{{count}} actualizaciones",
+      "issues_one": "{{count}} problema",
+      "issues_other": "{{count}} problemas",
+      "enabledOf": "{{enabled}}/{{total}}",
+      "enableAll": "Habilitar todo el pack en este preset",
+      "disableAll": "Deshabilitar todo el pack en este preset",
+      "individual": "Skills individuales",
+      "unusedTag": "sin usar",
+      "unusedHint": "Claude Code lo carga pero no lo ha usado en 30 días",
+      "unused_one": "{{count}} sin usar",
+      "unused_other": "{{count}} sin usar"
+    },
+    "agents": {
+      "all": "Todos los agentes",
+      "none": "No desplegado",
+      "count_one": "{{count}} de {{total}} agentes",
+      "count_other": "{{count}} de {{total}} agentes",
+      "partly": "{{agents}} (parcialmente)",
+      "edit": "Agentes: {{summary}}",
+      "title": "Activar o desactivar por agente"
+    },
+    "maintenance": {
+      "title": "Actualizaciones",
+      "upToDate": "Todos los skills están actualizados.",
+      "backup": "Copia de seguridad: {{status}}"
+    },
+    "filtersPanel": {
+      "title": "Filtrar",
+      "type": "Tipo",
+      "source": "Origen",
+      "active": "Filtros activos",
+      "remove": "Quitar {{name}}",
+      "clear": "Quitar todos"
+    }
   },
   "install": {
     "all": "Histórico",
@@ -789,7 +900,14 @@
     "updateRelocate": "Mueve Agent Hangar a tu carpeta de Aplicaciones y ábrelo desde allí para actualizarlo directamente.",
     "version": "Agent Hangar {{version}}",
     "viewUpdate": "Ver",
-    "website": "Sitio web"
+    "website": "Sitio web",
+    "agentIcon": "Icono",
+    "noIcon": "Sin icono",
+    "changeAgentIcon": "Cambiar icono",
+    "repoPathTargetNotEmpty": "{{path}} no está vacío. Elige una carpeta vacía o nueva para el repositorio central.",
+    "repoPathTargetInsideLibrary": "{{path}} está dentro de la biblioteca actual. Elige una carpeta fuera de ella.",
+    "whatsNew": "Novedades",
+    "basedOn": "Agradecimientos: construido sobre skills-manager de Tianliang Zhang (MIT)"
   },
   "closeAction": {
     "title": "Comportamiento al cerrar",
@@ -820,7 +938,8 @@
     "search": "Buscar",
     "goToSettings": "Ajustes",
     "expandAll": "Mostrar todo",
-    "collapse": "Contraer"
+    "collapse": "Contraer",
+    "diffTooLarge": "Demasiadas líneas para comparar aquí"
   },
   "addFromLibrary": {
     "add": "Añadir",
@@ -862,7 +981,10 @@
       "installed": "Ya está en el espacio de trabajo",
       "remove": "Clic para eliminar de este agente",
       "unavailable": "Selecciona primero un agente de destino"
-    }
+    },
+    "hiddenByFilters": "({{count}} ocultos por el filtro actual)",
+    "removeConfirmTitle": "Quitar del espacio de trabajo",
+    "removeConfirm": "¿Eliminar permanentemente la carpeta \"{{skill}}\" de {{project}} ({{agent}})? Esta acción no se puede deshacer."
   },
   "preset": {
     "create": "Nuevo preset",
@@ -1015,7 +1137,10 @@
     "updateSelected": "Añadir {{count}}",
     "workspaceAdded": "Espacio de trabajo añadido",
     "workspaceHint": "Gestiona los skills de agentes locales en este repositorio y sincronízalos con el Centro de Skills.",
-    "importFromCenter": "Añadir skill"
+    "importFromCenter": "Añadir skill",
+    "removeUnsyncedTitle": "Eliminar copias del espacio de trabajo",
+    "removeUnsyncedConfirm": "Estas copias pueden contener contenido que no está en el centro. Continuar las elimina permanentemente. Esta acción no se puede deshacer.",
+    "removeUnsyncedConfirmWithOthers": "Estas copias pueden contener contenido que no está en el centro. Continuar las elimina permanentemente, junto con {{count}} otra(s) copia(s) de este preset que coinciden con el centro. Esta acción no se puede deshacer."
   },
   "presetActions": {
     "button": "Aplicar preset",
@@ -1048,7 +1173,8 @@
     "statusPartial": "{{installed}} / {{total}}",
     "statusInactive": "No agregado",
     "activate": "Activar",
-    "deactivate": "Desactivar"
+    "deactivate": "Desactivar",
+    "removePreset": "Quitar {{name}} de este espacio de trabajo"
   },
   "presetBar": {
     "shiftClickHint": "{{name}} · Mayús+clic para alternar",
@@ -1102,7 +1228,23 @@
       "upload": "Subir",
       "uploadConfirmMessage": "¿Subir \"{{name}}\" a la entrada correspondiente del Centro de skills? Esto reemplaza la copia del centro.",
       "uploadConfirmTitle": "¿Actualizar skill del centro?",
-      "uploadedToast": "\"{{name}}\" subido al Centro de skills. No se sincronizó de vuelta a {{agent}}."
+      "uploadedToast": "\"{{name}}\" subido al Centro de skills. No se sincronizó de vuelta a {{agent}}.",
+      "importToLibrary": "Importar a la biblioteca",
+      "assignPresets": "Asignar a presets",
+      "importAndAssignPreset": "Importar a la biblioteca y agregar a preset",
+      "filters": {
+        "all": "Todos",
+        "inSync": "Sincronizados",
+        "localOnly": "Solo local",
+        "outOfSync": "Modificados"
+      },
+      "batchUpload": "Importar a la biblioteca ({{count}})",
+      "batchUploaded": "Se importaron {{count}} skill(s) a la biblioteca",
+      "batchUploadFailed": "{{count}} skill(s) no se pudieron importar",
+      "batchPull": "Extraer de la biblioteca ({{count}})",
+      "batchPulled": "Se actualizaron {{count}} skill(s) desde la biblioteca",
+      "batchPullFailed": "{{count}} skill(s) no se pudieron extraer",
+      "batchPresetImportNote": "{{count}} skill(s) solo locales se importarán automáticamente a tu biblioteca antes de agregarse a los presets seleccionados."
     },
     "noAgents": "No hay agentes instalados",
     "noAgentsHint": "Configura las rutas de los agentes en Ajustes para empezar.",
@@ -1117,5 +1259,406 @@
     "skillCount": "{{count}} skills",
     "subtitle": "Skills instalados globalmente para cada agente",
     "title": "Espacio de trabajo global"
+  },
+  "errorBoundary": {
+    "title": "Algo salió mal",
+    "description": "La ventana tuvo un error inesperado. Recarga para continuar. Si sigue ocurriendo, copia los detalles de abajo en un issue de GitHub.",
+    "copy": "Copiar detalles",
+    "copied": "Copiado",
+    "exportLogs": "Exportar registros",
+    "exportLogsDone": "Registros guardados en {{path}}",
+    "exportLogsFailed": "No se pudieron exportar los registros.",
+    "reload": "Recargar"
+  },
+  "whatsNew": {
+    "title": "Novedades",
+    "gotIt": "Entendido",
+    "fullChangelog": "Historial completo de cambios",
+    "close": "Cerrar"
+  },
+  "plugins": {
+    "title": "Plugins",
+    "subtitle": "Administra los plugins de Claude Code instalados en esta máquina.",
+    "refresh": "Actualizar",
+    "searchPlaceholder": "Buscar plugins",
+    "appliesToNewSessions": "Los cambios se aplican a las nuevas sesiones de Claude Code.",
+    "empty": "No hay plugins instalados",
+    "emptyHint": "Los plugins que instales en Claude Code aparecerán aquí.",
+    "noMatch": "Ningún plugin coincide con tu búsqueda.",
+    "notInstalled": "No instalado",
+    "filesMissing": "Faltan archivos",
+    "filesMissingHint": "Los archivos de este plugin ya no están en el disco. Reinstálalo desde Claude Code.",
+    "toggleTitle": "Habilitar {{name}}",
+    "toggleFailed": "No se pudo actualizar el plugin",
+    "loadFailed": "No se pudieron cargar los plugins",
+    "skillsCount_one": "{{count}} skill",
+    "skillsCount_other": "{{count}} skills",
+    "commandsCount_one": "{{count}} comando",
+    "commandsCount_other": "{{count}} comandos",
+    "agentsCount_one": "{{count}} agente",
+    "agentsCount_other": "{{count}} agentes",
+    "mcpCount_one": "{{count}} servidor MCP",
+    "mcpCount_other": "{{count}} servidores MCP",
+    "detail": {
+      "skills": "Skills",
+      "commands": "Comandos",
+      "agents": "Agentes",
+      "mcp": "Servidores MCP",
+      "hooks": "Incluye hooks"
+    },
+    "tabs": {
+      "installed": "Instalados",
+      "browse": "Explorar",
+      "marketplaces": "Marketplaces"
+    },
+    "browseCta": "Explorar plugins",
+    "cli": {
+      "missing": "No se encontró el comando claude",
+      "missingHint": "Instalar, actualizar y quitar plugins se hace a través de Claude Code. Instala Claude Code con su instalador nativo y vuelve a abrir esta página. Activar o desactivar plugins funciona sin él."
+    },
+    "ops": {
+      "menu": "Acciones para {{name}}",
+      "update": "Actualizar",
+      "uninstall": "Desinstalar",
+      "installLabel": "Instalar {{name}}",
+      "updateLabel": "Actualizar {{name}}",
+      "installed": "Se instaló {{name}}",
+      "updated": "Se actualizó {{name}}",
+      "uninstalled": "Se desinstaló {{name}}",
+      "failed": "La operación del plugin falló",
+      "restartNote": "Se aplica a las nuevas sesiones de Claude Code.",
+      "uninstallTitle": "¿Desinstalar {{name}}?",
+      "uninstallMessage": "Claude Code quita el plugin y todo lo que incluye. Sus datos guardados también se eliminan. Puedes volver a instalarlo desde Explorar.",
+      "commandTitle": "¿Ejecutar un comando del marketplace?",
+      "commandMessage": "{{action}} necesita ejecutar el comando de abajo, declarado por el marketplace del plugin. Se ejecuta en esta computadora como tú. Continúa solo si confías en este marketplace.",
+      "commandRun": "Ejecutarlo"
+    },
+    "browse": {
+      "searchPlaceholder": "Buscar en todos los plugins de tus marketplaces",
+      "refreshCatalogs": "Actualizar catálogos",
+      "catalogsRefreshed": "Catálogos de marketplaces actualizados",
+      "loading": "Cargando el catálogo de plugins…",
+      "loadFailed": "No se pudo cargar el catálogo de plugins",
+      "noMatch": "Ningún plugin coincide con tu búsqueda.",
+      "showing": "Mostrando {{shown}} de {{total}}",
+      "installs_one": "{{count}} instalación",
+      "installs_other": "{{count}} instalaciones",
+      "installed": "Instalado",
+      "install": "Instalar",
+      "showMore": "Mostrar más"
+    },
+    "markets": {
+      "addPlaceholder": "owner/repo, una URL de git o una ruta local",
+      "addHint": "Un marketplace es un catálogo de plugins. Sus plugins aparecen en Explorar una vez agregado.",
+      "add": "Agregar",
+      "addLabel": "Agregar {{source}}",
+      "added": "Se agregó el marketplace {{source}}",
+      "empty": "No hay marketplaces configurados.",
+      "loadFailed": "No se pudieron cargar los marketplaces",
+      "update": "Actualizar catálogo",
+      "updated": "Se actualizó {{name}}",
+      "remove": "Quitar",
+      "removed": "Se quitó el marketplace {{name}}",
+      "removeTitle": "¿Quitar el marketplace {{name}}?",
+      "removeMessage": "Su catálogo desaparece de Explorar. Claude Code decide qué pasa con los plugins ya instalados desde él."
+    },
+    "syncedBadge": "Administrado por claude.ai",
+    "syncedHint": "Sincronizado desde tu cuenta de claude.ai. Cámbialo ahí; Agent Hangar solo lo muestra.",
+    "updates": {
+      "badge": "Actualización disponible",
+      "badgeVersion": "Actualizar a {{version}}",
+      "updateNow": "Actualizar ahora",
+      "hint": "Su marketplace ofrece una versión más nueva, según la última actualización de catálogo. Actualiza los catálogos en Explorar para volver a comprobarlo."
+    },
+    "skillSheet": {
+      "from": "Del plugin {{plugin}} · administrado por Claude Code"
+    },
+    "otherDevices": {
+      "title_one": "{{count}} plugin de tus otras computadoras",
+      "title_other": "{{count}} plugins de tus otras computadoras",
+      "hint": "Activado ahí y no instalado aquí, según tu copia de seguridad. Instala aquí los que quieras.",
+      "needsCli": "Activado ahí y no instalado aquí. Instalarlos requiere el comando claude.",
+      "onDevices": "En {{devices}}",
+      "addsMarketplace": "también agrega el marketplace {{source}}"
+    }
+  },
+  "insights": {
+    "title": "Insights",
+    "subtitle": "Qué cargan tus agentes en cada sesión, y qué skills usas realmente.",
+    "loading": "Leyendo tus sesiones…",
+    "loadFailed": "No se pudieron cargar los insights",
+    "never": "nunca",
+    "today": "hoy",
+    "daysAgo_one": "hace {{count}} día",
+    "daysAgo_other": "hace {{count}} días",
+    "budget": {
+      "title": "Presupuesto de contexto",
+      "hint": "Cada skill y plugin habilitado se lista en cada sesión, y esa lista cuesta tokens antes de que escribas algo. Las barras más grandes dejan menos espacio para tu trabajo.",
+      "empty": "Ningún agente tiene skills o plugins habilitados.",
+      "total": "≈ {{tokens}} tokens en cada sesión",
+      "item": "Skill o plugin",
+      "alwaysOn": "Cada sesión",
+      "onInvoke": "Al usarse",
+      "uses30": "Usos, 30 días",
+      "footnote": "* Estimado a partir de los archivos. Las cifras de plugins sin * son del propio Claude Code. Los servidores MCP incluidos no se cuentan."
+    },
+    "usage": {
+      "title": "Más usados en Claude Code",
+      "source_one": "De {{count}} sesión de Claude Code desde {{since}}. Otros agentes no registran qué skills usan.",
+      "source_other": "De {{count}} sesiones de Claude Code desde {{since}}. Otros agentes no registran qué skills usan.",
+      "noData": "Aún no se encontraron sesiones de Claude Code.",
+      "row_one": "{{count}} uso en 30 días · {{total}} en total · último {{last}}",
+      "row_other": "{{count}} usos en 30 días · {{total}} en total · último {{last}}"
+    },
+    "unused": {
+      "title": "Sin usar en {{days}} días",
+      "hint": "Estos siguen costando contexto en cada sesión de Claude Code. Quitar un skill de Claude Code lo mantiene en tu biblioteca; desactivar un plugin lo mantiene instalado.",
+      "none": "Todo lo habilitado en Claude Code se ha usado en los últimos 30 días.",
+      "tooEarly": "Tus sesiones de Claude Code cubren menos de {{days}} días, muy poco para considerar algo sin usar todavía.",
+      "cost": "≈ {{tokens}} tokens por sesión",
+      "cleanUp_one": "Limpiar {{count}} (ahorra ≈ {{tokens}} tokens)",
+      "cleanUp_other": "Limpiar {{count}} (ahorra ≈ {{tokens}} tokens)",
+      "confirmTitle_one": "¿Limpiar {{count}} elemento?",
+      "confirmTitle_other": "¿Limpiar {{count}} elementos?",
+      "confirmMessage": "Los skills se quitan de Claude Code pero permanecen en tu biblioteca; los plugins se desactivan pero permanecen instalados. Puedes volver a activar cualquiera de ellos después.",
+      "confirm": "Limpiar",
+      "cleaned_one": "Se limpió {{count}} elemento",
+      "cleaned_other": "Se limpiaron {{count}} elementos",
+      "cleanFailed_one": "{{count}} elemento no se pudo limpiar",
+      "cleanFailed_other": "{{count}} elementos no se pudieron limpiar"
+    },
+    "projectOnly": {
+      "title": "Usado en un solo proyecto",
+      "hint": "Claude Code carga estos skills en cada sesión, pero solo los has usado en un proyecto. Mover un skill a ese proyecto lo mantiene ahí y deja de costar contexto en el resto.",
+      "onlyIn": "solo en {{project}}",
+      "move": "Mover al proyecto",
+      "confirmTitle": "¿Mover {{name}} a {{project}}?",
+      "confirmMessage": "Se agrega a los skills de Claude Code del proyecto y se quita de Claude Code en todos los demás, ahorrando ≈ {{tokens}} tokens en otras sesiones. Permanece en tu biblioteca.",
+      "confirmAddsProject": "La carpeta también se agrega a tus proyectos.",
+      "moved": "Se movió {{name}} a {{project}}",
+      "moveFailed": "No se pudo mover el skill"
+    },
+    "quality": {
+      "title": "Calidad del skill",
+      "hint": "Qué podría impedir que un agente encuentre, cargue o elija cada skill de tu biblioteca.",
+      "checking": "Revisando tus skills…",
+      "none_one": "No se encontraron problemas en tu {{count}} skill.",
+      "none_other": "No se encontraron problemas en tus {{count}} skills.",
+      "tips_one": "{{count}} skill con sugerencias",
+      "tips_other": "{{count}} skills con sugerencias",
+      "edit": "Editar",
+      "showAll": "Mostrar los {{count}}"
+    },
+    "memoryNote": "Claude Code también carga tus instrucciones y memoria: {{global}} del CLAUDE.md global en cada sesión, y hasta {{project}} más en un proyecto.",
+    "memoryLink": "Revisar memoria",
+    "presets": {
+      "title": "Presets",
+      "hint": "Qué agrega cada preset a cada sesión al aplicarlo, y si sus skills se estorban entre sí: dos skills con el mismo nombre, o descripciones tan parecidas que el agente podría elegir el equivocado.",
+      "empty": "Todavía no tienes presets.",
+      "skills_one": "{{count}} skill",
+      "skills_other": "{{count}} skills",
+      "clashes_one": "{{count}} skill entra en conflicto con otro en este preset",
+      "clashes_other": "{{count}} skills entran en conflicto con otros en este preset",
+      "problems_one": "{{count}} skill tiene problemas propios",
+      "problems_other": "{{count}} skills tienen problemas propios",
+      "summary": "Aplicar este preset agrega unos {{tokens}} tokens a cada sesión; el skill más grande agrega {{heaviest}} más cuando se usa.",
+      "unused_one": "{{count}} de sus skills no se usó en los últimos 30 días.",
+      "unused_other": "{{count}} de sus skills no se usaron en los últimos 30 días.",
+      "together": "Trabajando juntos",
+      "fitTogether": "Sin conflictos: un agente puede distinguir estos skills.",
+      "open": "Abrir preset",
+      "strip": "≈{{tokens}} tokens cada sesión",
+      "details": "Detalles"
+    },
+    "views": {
+      "label": "Vista de Insights",
+      "inbox": "Bandeja de entrada",
+      "map": "Mapa",
+      "details": "Detalles"
+    },
+    "tabs": {
+      "label": "Secciones de Insights",
+      "budget": "Presupuesto",
+      "budgetSub": "{{agent}}, cada sesión",
+      "presets": "Presets",
+      "presetsSub": "{{heavy}} pesados · {{clashes}} con conflictos",
+      "presetsOk": "Todos ligeros, sin conflictos",
+      "cleanup": "Limpiar",
+      "cleanupSub": "ahorra {{tokens}} tokens por sesión",
+      "cleanupEarly": "necesita {{days}} días de historial",
+      "cleanupOk": "nada inactivo",
+      "quality": "Calidad",
+      "qualitySub": "skills con problemas",
+      "qualityOk": "todo correcto"
+    },
+    "inbox": {
+      "title": "Cosas que vale la pena hacer",
+      "allGood": "Todo bien",
+      "allGoodBody": "Nada necesita tu atención. {{agent}} carga {{tokens}} tokens en cada sesión.",
+      "allGoodEmpty": "Nada necesita tu atención.",
+      "seeMap": "Ver qué carga cada agente",
+      "summary_one": "{{count}} cosa que vale la pena hacer",
+      "summary_other": "{{count}} cosas que vale la pena hacer",
+      "summarySaves_one": "{{count}} cosa que vale la pena hacer · ahorra {{tokens}} tokens por sesión",
+      "summarySaves_other": "{{count}} cosas que vale la pena hacer · ahorra {{tokens}} tokens por sesión",
+      "saves": "ahorra {{tokens}} tokens por sesión",
+      "weighs": "{{tokens}} tokens cada sesión",
+      "more": "+{{count}} más",
+      "review": "Revisar",
+      "removeAll": "Quitar todo de Claude Code",
+      "openPreset": "Abrir preset",
+      "inDetails": "Comparar presets",
+      "kind": {
+        "unused_one": "{{count}} skill sin usar en 30 días",
+        "unused_other": "{{count}} skills sin usar en 30 días",
+        "projectOnly_one": "{{count}} skill usado solo en un proyecto",
+        "projectOnly_other": "{{count}} skills usados solo en un proyecto",
+        "heavyPreset": "El preset {{preset}} es pesado",
+        "presetClash": "Los skills entran en conflicto en {{preset}}",
+        "quality_one": "{{count}} skill que los agentes podrían no elegir",
+        "quality_other": "{{count}} skills que los agentes podrían no elegir"
+      },
+      "why": {
+        "heavyPreset": "{{count}} skills · {{clashes}} conflicto · recorta los que no necesitas",
+        "presetClash": "{{clashes}} skills se superponen, así que el agente podría elegir el equivocado",
+        "heavyPresetNoClash": "{{count}} skills · recorta los que no necesitas"
+      }
+    },
+    "map": {
+      "title": "Mapa de contexto",
+      "hint": "Todo lo que {{agent}} carga en cada sesión: {{tokens}} tokens. Cada bloque es un pack, dimensionado por sus tokens.",
+      "legend": "Atenuado: sin usar en 30 días · ⚠: tiene problemas · haz clic en un bloque para actuar sobre él",
+      "unusedCount_one": "{{count}} sin usar",
+      "unusedCount_other": "{{count}} sin usar",
+      "unused": "sin usar",
+      "problem": "problema",
+      "turnOff": "Desactivar plugin",
+      "remove": "Quitar de {{agent}}",
+      "pick": "Haz clic en un bloque para ver qué contiene.",
+      "removed": "Se quitó {{name}}",
+      "removeFailed": "No se pudo quitar",
+      "confirmTitle": "¿Quitar {{name}}?",
+      "confirmMessage": "Permanece en tu biblioteca; solo este agente deja de cargarlo. Puedes volver a desplegarlo cuando quieras.",
+      "confirm": "Quitar"
+    }
+  },
+  "authoring": {
+    "newSkill": "Nuevo skill",
+    "createTitle": "Nuevo skill",
+    "editTitle": "Editar {{name}}",
+    "edit": "Editar",
+    "close": "Cerrar",
+    "write": "Escribir",
+    "preview": "Vista previa",
+    "name": "Nombre",
+    "nameHint": "Letras minúsculas, dígitos y guiones, hasta 64. También es el nombre de carpeta en cada agente.",
+    "description": "Descripción",
+    "descriptionPlaceholder": "Formatea consultas SQL con el estilo del equipo. Úsalo cuando el usuario pida ordenar, formatear o revisar SQL.",
+    "descriptionHint": "Los agentes eligen un skill solo por esto: di qué hace y cuándo usarlo.",
+    "instructions": "Instrucciones",
+    "instructionsPlaceholder": "# Formato SQL\n\nQué debe hacer el agente, paso a paso, una vez elegido este skill.",
+    "sourceWarning": "Este skill viene de un origen desde el que se actualiza. Actualizarlo reemplazará tus ediciones.",
+    "noFindings": "No se encontraron problemas.",
+    "fixErrors": "Corrige los errores para guardar.",
+    "save": "Guardar",
+    "create": "Crear skill",
+    "saved": "Se guardó {{name}}",
+    "created": "Se creó {{name}}. Actívalo para un agente para que lo use.",
+    "discardPrompt": "¿Descartar tus cambios?",
+    "keepEditing": "Seguir editando",
+    "discard": "Descartar",
+    "autoFix": "Corrección automática",
+    "autoFixHint": "Repara mecánicamente el formato YAML, caracteres invisibles y nombres faltantes",
+    "autoFixApplied": "Se aplicaron {{count}} correcciones automáticas",
+    "autoFixNoChanges": "No se pudo aplicar ninguna corrección automática",
+    "fixWithAi": "Corregir con IA",
+    "fixingWithAi": "Corrigiendo con Claude...",
+    "fixWithAiHint": "Pedirle a Claude que reescriba o mejore la descripción y el nombre",
+    "aiFixApplied": "Se aplicaron las mejoras de la IA",
+    "aiFixFailed": "No se pudo corregir con IA"
+  },
+  "quality": {
+    "panelTitle": "Comprobación de calidad",
+    "severity": {
+      "error": "Error",
+      "warning": "Advertencia",
+      "info": "Sugerencia"
+    },
+    "codes": {
+      "no_skill_md": "La carpeta no tiene SKILL.md.",
+      "unreadable": "SKILL.md no se pudo leer como texto, o pesa más de 2 MB.",
+      "no_frontmatter": "SKILL.md debe empezar con un bloque --- que contenga el nombre y la descripción.",
+      "frontmatter_invalid": "El bloque --- no es YAML válido: {{reason}}",
+      "name_missing": "No hay nombre. Claude Code usa el nombre de la carpeta, pero los agentes que siguen el formato Agent Skills requieren uno.",
+      "name_too_long": "El nombre tiene {{length}} caracteres; el límite es {{max}}.",
+      "name_format": "Usa solo letras minúsculas, dígitos y guiones simples en el nombre; algunos agentes rechazan otros nombres.",
+      "description_missing": "No hay descripción. Los agentes eligen skills por ella, así que este nunca se elegirá.",
+      "description_too_long": "La descripción tiene {{length}} caracteres; el límite es {{max}}.",
+      "description_short": "La descripción tiene {{length}} caracteres, demasiado corta para que un agente sepa cuándo usar el skill.",
+      "description_no_when": "Indica cuándo usar el skill (\"Use when …\"), no solo qué hace.",
+      "body_empty": "No hay instrucciones debajo del bloque ---.",
+      "body_long": "Las instrucciones tienen {{lines}} líneas. Más allá de {{max}}, mueve los detalles a archivos a los que el skill enlace, para que se lean solo cuando se necesiten.",
+      "broken_link": "Las instrucciones enlazan a {{target}}, que no está en la carpeta del skill.",
+      "invisible_chars": "SKILL.md contiene {{count}} carácter(es) invisible(s), el primero en la línea {{line}}. Pueden ocultarte texto mientras el agente lo sigue leyendo.",
+      "duplicate_name": "{{other}} tiene el mismo nombre. Un agente con ambos solo ve uno.",
+      "description_overlap": "La descripción es {{percent}}% igual a la de {{other}}. Un agente podría elegir el equivocado.",
+      "secret_like": "Parece contener un(a) {{kind}}. Todo lo de aquí se envía al modelo cada vez que se lee; quítalo y rota la clave.",
+      "instructions_large": "Se cargan unos {{tokens}} tokens en cada sesión. Mueve las partes poco usadas a un skill, que se carga solo cuando se usa.",
+      "not_in_index": "MEMORY.md no lo menciona, así que Claude no sabe que existe.",
+      "memory_large": "{{kb}} KB: leerlo cuesta miles de tokens. Divídelo, o conviértelo en un skill.",
+      "stale_path": "Nombra archivos que no se encuentran en esta computadora: {{paths}}",
+      "global_candidate": "Trata sobre ti en lugar de este proyecto. Si aplica en todas partes, muévelo a tu CLAUDE.md global.",
+      "similar_memory": "Es {{percent}}% igual a {{other}}. Conserva uno, o muévelo a tu CLAUDE.md global si aplica en todas partes.",
+      "index_too_long": "MEMORY.md tiene {{lines}} líneas; Claude Code solo carga las primeras {{max}}, así que el resto nunca se ve.",
+      "index_broken_link": "MEMORY.md apunta a {{file}}, que ya no existe.",
+      "index_missing": "No hay MEMORY.md, así que Claude empieza cada sesión sin saber que existen estas memorias."
+    }
+  },
+  "memory": {
+    "title": "Memoria",
+    "subtitle": "Qué recuerda Claude Code de cada proyecto, y las instrucciones de CLAUDE.md que carga en cada sesión.",
+    "loading": "Leyendo la memoria…",
+    "loadFailed": "No se pudo leer la memoria de Claude Code",
+    "readFailed": "No se pudo leer esta memoria",
+    "summary": "Resumen",
+    "hint": "Claude escribe estas notas por sí mismo mientras trabaja. Revísalas aquí: elimina lo que esté mal o desactualizado, mueve lo que sea sobre ti a tu CLAUDE.md global, y convierte procedimientos en skills. La memoria no se incluye en las copias de seguridad.",
+    "stats": {
+      "global": "CLAUDE.md global (tokens)",
+      "projects": "Proyectos",
+      "memories": "Memorias",
+      "problems": "Problemas"
+    },
+    "none": "Ninguna",
+    "search": "Buscar memorias",
+    "onlyProblems": "Solo con problemas",
+    "globalTitle": "Instrucciones globales",
+    "noGlobal": "No tienes un CLAUDE.md global. Mover una memoria ahí lo crea.",
+    "projectsTitle": "Proyectos",
+    "empty": "Claude Code todavía no ha guardado ninguna memoria.",
+    "noMatch": "Ninguna memoria coincide.",
+    "folderUnknown": "No se encontró la carpeta del proyecto ({{slug}})",
+    "count_one": "{{count}} memoria",
+    "count_other": "{{count}} memorias",
+    "everySession": "{{tokens}} cada sesión",
+    "whenRead": "{{tokens}} al leerse",
+    "kinds": {
+      "user": "Sobre ti",
+      "feedback": "Feedback",
+      "project": "Proyecto",
+      "reference": "Referencia"
+    },
+    "makeSkill": "Convertir en skill",
+    "moveToGlobal": "Mover al CLAUDE.md global",
+    "delete": "Eliminar",
+    "deleteTitle": "Eliminar memoria",
+    "deleteConfirm": "¿Eliminar \"{{name}}\" de {{project}}? Claude la olvida, y su línea en MEMORY.md se elimina. Se guarda una copia en la papelera de memoria de la app.",
+    "moveTitle": "Mover al CLAUDE.md global",
+    "moveConfirm": "¿Agregar \"{{name}}\" a tu CLAUDE.md global, para que Claude la siga en cada proyecto, y quitarla de {{project}}? Luego se carga en cada sesión.",
+    "deleted": "Se eliminó \"{{name}}\"",
+    "backupAt": "Hay una copia en {{path}}",
+    "deleteFailed": "No se pudo eliminar la memoria",
+    "promoted": "Se movió \"{{name}}\" a tu CLAUDE.md global",
+    "promoteFailed": "No se pudo mover la memoria",
+    "skillCreated": "Skill creado. Elimina la memoria si el skill la reemplaza."
   }
 }

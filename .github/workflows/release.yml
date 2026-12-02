@@ -116,7 +116,7 @@ jobs:
           fi
           {
             echo "body<<EOF"
-            echo "## Skills Manager ${{ github.ref_name }}"
+            echo "## Agent Hangar ${{ github.ref_name }}"
             echo ""
             echo "发布日期：\`${RELEASE_DATE}\`"
             echo "${RANGE_LINE}"
@@ -210,7 +210,7 @@ jobs:
           APPLE_API_KEY: ${{ startsWith(matrix.platform, 'macos') && secrets.APPLE_API_KEY || '' }}
         with:
           tagName: v__VERSION__
-          releaseName: 'Skills Manager v__VERSION__'
+          releaseName: 'Agent Hangar v__VERSION__'
           releaseBody: ${{ steps.changelog.outputs.body }}
           # Publish only after every platform is verified. v1.29.0 shipped with
           # Windows and Linux assets while both macOS legs were still notarizing,
@@ -436,7 +436,8 @@ jobs:
             skills-manager-cli-macOS-arm64 \
             skills-manager-cli-macOS-x64 \
             skills-manager-cli-Windows-x64.exe \
-            skills-manager-cli-Linux-x64; do
+            skills-manager-cli-Linux-x64 \
+            skills-manager-cli-Linux-arm64; do
             if ! echo "$asset_names" | grep -qx "$cli_asset"; then
               echo "Missing CLI release asset: ${cli_asset}" >&2
               fail=1
@@ -453,7 +454,7 @@ jobs:
 
           # v1.29.0 published with no darwin entries at all because only Windows
           # and Linux were asserted here, so every shipped platform is checked now.
-          for platform in darwin-aarch64 darwin-x86_64 windows-x86_64 linux-x86_64; do
+          for platform in darwin-aarch64 darwin-x86_64 windows-x86_64 linux-x86_64 linux-aarch64; do
             if ! jq -e --arg p "$platform" '.platforms[$p].signature and .platforms[$p].url' /tmp/latest.json >/dev/null; then
               echo "latest.json is missing a signed updater entry for ${platform}" >&2
               fail=1

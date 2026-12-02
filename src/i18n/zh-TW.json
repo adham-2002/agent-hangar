@@ -13,7 +13,12 @@
     "newPreset": "新增 Preset",
     "projects": "專案工作區",
     "addProject": "關聯專案",
-    "settings": "設定"
+    "settings": "設定",
+    "plugins": "外掛",
+    "insights": "洞察",
+    "memory": "記憶",
+    "presetLoad": "每次會話約 {{tokens}} 個 token · {{clashes}} 處衝突",
+    "insightsTodo": "洞察中有 {{count}} 件值得處理的事"
   },
   "help": {
     "eyebrow": "操作指南",
@@ -111,7 +116,8 @@
       "pendingSkills": "有 {{count}} 個技能的變更尚未備份。",
       "remoteOnly": "其他裝置有更新",
       "remoteOnlyDesc": "其他裝置推送了 {{remote}} 項更新。同步會把它們合併到本機——本機不會上傳或覆蓋任何內容。",
-      "pendingBothDesc": "本機變更：{{local}} · 遠端更新：{{remote}}。同步會按技能合併雙方的修改——任何一端都不會被覆蓋。"
+      "pendingBothDesc": "本機變更：{{local}} · 遠端更新：{{remote}}。同步會按技能合併雙方的修改——任何一端都不會被覆蓋。",
+      "syncedAt": "最近備份：{{when}}。"
     },
     "actions": {
       "backupNow": "立即備份",
@@ -355,8 +361,11 @@
       "summary": {
         "binary": "二進位檔案已變更",
         "too_large": "檔案已變更，但過大無法預覽",
-        "permission_only": "僅檔案權限有變更"
-      }
+        "permission_only": "僅檔案權限有變更",
+        "omitted": "檔案已變更；改動太多，這裡不載入它的內容"
+      },
+      "collapsedHint": "{{count}} 個檔案有變化，點開檔案檢視具體改動。",
+      "truncated": "只顯示前 {{count}} 個有變化的檔案，實際還有更多。更新時會應用全部改動。"
     },
     "localSource": "本機倉庫",
     "agentCount": "{{count}} 個 Agent",
@@ -468,6 +477,96 @@
       "apply": "同步 {{count}} 項",
       "noAgents": "沒有已安裝並啟用的 Agent。",
       "allSynced": "選取的 Skill 都已同步到這個 Agent"
+    },
+    "agentTogglePendingSync": "待同步",
+    "agentTogglePendingSyncHint": "已在此 Preset 中啟用，但還沒有部署到這個 Agent。點選即部署。",
+    "groupBySource": "按來源分組",
+    "sourcePicker": {
+      "label": "來源",
+      "clear": "清除來源篩選",
+      "unknownSource": "未分類"
+    },
+    "deleteLeftBehind_other": "{{count}} 個副本留在了磁碟上",
+    "batchAssignPresets": "預設 ({{count}})",
+    "batchPresetAdded": "已新增 {{count}} 項預設關聯",
+    "batchPresetFailed": "{{count}} 項預設關聯失敗",
+    "batchPresetDialog": {
+      "title": "將 {{count}} 個 Skill 新增到預設",
+      "description": "勾選目標預設，只會補齊尚未加入該預設的 Skill。移除請進入對應預設或詳情頁操作。",
+      "apply": "新增 {{count}} 項",
+      "noPresets": "還沒有建立預設。",
+      "allAssigned": "選中的 Skill 都已在此預設中"
+    },
+    "sourceGroup": {
+      "select": "選擇來自 {{source}} 的全部 Skill",
+      "actions": "{{source}} 的操作",
+      "agentAdd": "{{agent}}：已安裝 {{deployed}}/{{total}} · 點選全部安裝",
+      "agentRemove": "{{agent}}：已全部安裝 {{total}} 個 · 點選全部移除",
+      "packInstalled_other": "已將 {{source}} 的 {{count}} 個 Skill 安裝到 {{agent}}",
+      "packRemoved_other": "已從 {{agent}} 移除 {{source}} 的 {{count}} 個 Skill",
+      "packFailed_other": "{{count}} 個 Skill 未能在 {{agent}} 上更新"
+    },
+    "pluginPacks": {
+      "title": "Claude Code 外掛",
+      "hint": "以 Claude Code 外掛方式安裝的技能包。其中的 Skill 由 Claude Code 管理，可在此開啟或關閉外掛。",
+      "badge": "外掛",
+      "alsoInLibrary": "庫中也有",
+      "alsoPlugin": "也是外掛",
+      "toggle": "在 Claude Code 中開啟或關閉 {{name}}",
+      "openInPlugins": "在外掛頁開啟",
+      "noSkills": "此外掛不包含 Skill。",
+      "managedByClaude": "由 Claude Code 管理，更改將在新的 Claude Code 會話中生效。",
+      "turnedOn": "已為新的 Claude Code 會話開啟 {{name}}",
+      "turnedOff": "已為新的 Claude Code 會話關閉 {{name}}"
+    },
+    "duplicatePack": {
+      "title": "{{source}} 在 Claude Code 中安裝了兩次：庫中的 Skill 和外掛 {{plugin}}",
+      "description_other": "Claude Code 會重複載入 {{count}} 個 Skill：{{names}}",
+      "disablePlugin": "關閉外掛",
+      "removeLibrary_other": "從 Claude Code 移除 {{count}} 個庫中 Skill"
+    },
+    "presetEmpty": {
+      "title": "此 Preset 還沒有啟用任何 Skill",
+      "hint": "顯示全部 Skill，選擇此 Preset 要啟用的 Skill。",
+      "showAll": "顯示全部 Skill"
+    },
+    "packCard": {
+      "more": "另有 {{count}} 個",
+      "less": "收起",
+      "updates_one": "{{count}} 個更新",
+      "updates_other": "{{count}} 個更新",
+      "issues_one": "{{count}} 個問題",
+      "issues_other": "{{count}} 個問題",
+      "enabledOf": "{{enabled}}/{{total}}",
+      "enableAll": "在此預設中啟用整個技能包",
+      "disableAll": "在此預設中停用整個技能包",
+      "individual": "單個 Skill",
+      "unusedTag": "未使用",
+      "unusedHint": "Claude Code 會載入它，但 30 天內未使用",
+      "unused_one": "{{count}} 個未使用",
+      "unused_other": "{{count}} 個未使用"
+    },
+    "agents": {
+      "all": "所有 Agent",
+      "none": "未部署",
+      "count_one": "{{total}} 個 Agent 中的 {{count}} 個",
+      "count_other": "{{total}} 個 Agent 中的 {{count}} 個",
+      "partly": "{{agents}}（部分）",
+      "edit": "Agent：{{summary}}",
+      "title": "按 Agent 開啟或關閉"
+    },
+    "maintenance": {
+      "title": "更新",
+      "upToDate": "所有 Skill 都是最新的。",
+      "backup": "備份：{{status}}"
+    },
+    "filtersPanel": {
+      "title": "篩選",
+      "type": "型別",
+      "source": "來源",
+      "active": "當前篩選",
+      "remove": "移除 {{name}}",
+      "clear": "全部清除"
     }
   },
   "install": {
@@ -798,7 +897,11 @@
     "trayIconDesc": "在系統匣中顯示圖示，方便快速顯示或結束應用程式。",
     "trayIcon_on": "顯示",
     "trayIcon_off": "隱藏",
-    "trayIconOffHint": "系統匣圖示已隱藏，關閉視窗時會直接結束應用程式。"
+    "trayIconOffHint": "系統匣圖示已隱藏，關閉視窗時會直接結束應用程式。",
+    "repoPathTargetNotEmpty": "{{path}} 不是空資料夾。請為中央倉庫選擇一個空的或新增的資料夾。",
+    "repoPathTargetInsideLibrary": "{{path}} 在當前技能庫裡面。請選擇技能庫以外的資料夾。",
+    "whatsNew": "更新內容",
+    "basedOn": "致謝：基於 Tianliang Zhang 的 skills-manager（MIT）構建"
   },
   "closeAction": {
     "title": "關閉行為",
@@ -829,7 +932,8 @@
     "search": "搜尋",
     "goToSettings": "設定",
     "expandAll": "展開全部",
-    "collapse": "收合"
+    "collapse": "收合",
+    "diffTooLarge": "行數太多，這裡無法比較"
   },
   "addFromLibrary": {
     "title": "從技能庫新增",
@@ -1131,7 +1235,409 @@
       "deleteLocalSelected": "永久刪除 {{count}} 個",
       "deleteLocalBatchConfirm": "永久刪除 {{agent}} 裡的 {{count}} 個本機 Skill？這些 Skill 只存在於該 Agent 目錄，刪除後無法復原。",
       "deletedLocalBatch": "已刪除 {{count}} 個本機 Skill",
-      "deleteLocalBatchFailed": "{{count}} 個本機 Skill 刪除失敗"
+      "deleteLocalBatchFailed": "{{count}} 個本機 Skill 刪除失敗",
+      "importToLibrary": "匯入到中心庫",
+      "assignPresets": "分配到預設",
+      "importAndAssignPreset": "匯入到中心庫並加入預設",
+      "filters": {
+        "all": "全部",
+        "inSync": "已同步",
+        "localOnly": "僅本地",
+        "outOfSync": "有變更"
+      },
+      "batchUpload": "匯入到中心庫 ({{count}})",
+      "batchUploaded": "已將 {{count}} 個 Skill 匯入到中心庫",
+      "batchUploadFailed": "{{count}} 個 Skill 匯入失敗",
+      "batchPull": "從中心庫拉取 ({{count}})",
+      "batchPulled": "已從中心庫更新 {{count}} 個 Skill",
+      "batchPullFailed": "{{count}} 個 Skill 拉取失敗",
+      "batchPresetImportNote": "{{count}} 個僅本地 Skill 會先自動匯入到中心庫，再加入所選預設。"
     }
+  },
+  "errorBoundary": {
+    "title": "出錯了",
+    "description": "視窗遇到了意外錯誤，重新載入即可繼續。如果反覆出現，請把下面的錯誤資訊複製到 GitHub issue 裡。",
+    "copy": "複製錯誤資訊",
+    "copied": "已複製",
+    "exportLogs": "匯出日誌",
+    "exportLogsDone": "日誌已儲存到 {{path}}",
+    "exportLogsFailed": "匯出日誌失敗。",
+    "reload": "重新載入"
+  },
+  "whatsNew": {
+    "title": "更新內容",
+    "gotIt": "知道了",
+    "fullChangelog": "檢視完整更新日誌",
+    "close": "關閉"
+  },
+  "plugins": {
+    "title": "外掛",
+    "subtitle": "管理本機已安裝的 Claude Code 外掛。",
+    "refresh": "重新整理",
+    "searchPlaceholder": "搜尋外掛",
+    "appliesToNewSessions": "更改將在新的 Claude Code 會話中生效。",
+    "empty": "尚未安裝外掛",
+    "emptyHint": "你在 Claude Code 中安裝的外掛會顯示在這裡。",
+    "noMatch": "沒有匹配的外掛。",
+    "notInstalled": "未安裝",
+    "filesMissing": "檔案缺失",
+    "filesMissingHint": "此外掛的檔案已不在磁碟上，請在 Claude Code 中重新安裝。",
+    "toggleTitle": "啟用 {{name}}",
+    "toggleFailed": "無法更新外掛",
+    "loadFailed": "無法載入外掛",
+    "skillsCount_other": "{{count}} 個技能",
+    "commandsCount_other": "{{count}} 個命令",
+    "agentsCount_other": "{{count}} 個代理",
+    "mcpCount_other": "{{count}} 個 MCP 伺服器",
+    "detail": {
+      "skills": "技能",
+      "commands": "命令",
+      "agents": "代理",
+      "mcp": "MCP 伺服器",
+      "hooks": "包含鉤子"
+    },
+    "tabs": {
+      "installed": "已安裝",
+      "browse": "瀏覽",
+      "marketplaces": "市場"
+    },
+    "browseCta": "瀏覽外掛",
+    "cli": {
+      "missing": "未找到 claude 命令",
+      "missingHint": "安裝、更新和解除安裝外掛需要通過 Claude Code 完成。請使用官方安裝程式安裝 Claude Code 後重新開啟此頁面。開啟或關閉外掛不需要它。"
+    },
+    "ops": {
+      "menu": "{{name}} 的操作",
+      "update": "更新",
+      "uninstall": "解除安裝",
+      "installLabel": "安裝 {{name}}",
+      "updateLabel": "更新 {{name}}",
+      "installed": "已安裝 {{name}}",
+      "updated": "已更新 {{name}}",
+      "uninstalled": "已解除安裝 {{name}}",
+      "failed": "外掛操作失敗",
+      "restartNote": "將在新的 Claude Code 會話中生效。",
+      "uninstallTitle": "解除安裝 {{name}}？",
+      "uninstallMessage": "Claude Code 會移除此外掛及其包含的全部內容，儲存的資料也會一併刪除。之後可以在“瀏覽”中重新安裝。",
+      "commandTitle": "執行市場提供的命令？",
+      "commandMessage": "{{action}} 需要執行下方由外掛市場宣告的命令。它將以你的身份在這臺電腦上執行。僅在你信任此市場時繼續。",
+      "commandRun": "執行"
+    },
+    "browse": {
+      "searchPlaceholder": "搜尋市場中的全部外掛",
+      "refreshCatalogs": "重新整理目錄",
+      "catalogsRefreshed": "市場目錄已重新整理",
+      "loading": "正在載入外掛目錄…",
+      "loadFailed": "無法載入外掛目錄",
+      "noMatch": "沒有匹配的外掛。",
+      "showing": "顯示 {{shown}} / {{total}}",
+      "installs_other": "{{count}} 次安裝",
+      "installed": "已安裝",
+      "install": "安裝",
+      "showMore": "顯示更多"
+    },
+    "markets": {
+      "addPlaceholder": "owner/repo、git 地址或本地路徑",
+      "addHint": "市場是外掛目錄。新增後，其中的外掛會顯示在“瀏覽”中。",
+      "add": "新增",
+      "addLabel": "新增 {{source}}",
+      "added": "已新增市場 {{source}}",
+      "empty": "尚未配置市場。",
+      "loadFailed": "無法載入市場",
+      "update": "重新整理目錄",
+      "updated": "已重新整理 {{name}}",
+      "remove": "移除",
+      "removed": "已移除市場 {{name}}",
+      "removeTitle": "移除市場 {{name}}？",
+      "removeMessage": "其目錄將從“瀏覽”中消失。已從中安裝的外掛如何處理由 Claude Code 決定。"
+    },
+    "syncedBadge": "由 claude.ai 管理",
+    "syncedHint": "從你的 claude.ai 賬戶同步。請在那裡修改；Agent Hangar 只負責顯示。",
+    "updates": {
+      "badge": "有可用更新",
+      "badgeVersion": "可更新至 {{version}}",
+      "updateNow": "立即更新",
+      "hint": "根據最近一次目錄重新整理，其市場提供了更新的版本。可在“瀏覽”中重新整理目錄再次檢查。"
+    },
+    "skillSheet": {
+      "from": "來自外掛 {{plugin}} · 由 Claude Code 管理"
+    },
+    "otherDevices": {
+      "title_other": "來自你其他電腦的 {{count}} 個外掛",
+      "hint": "根據你的備份，這些外掛在那裡已開啟、這裡尚未安裝。可以選擇在這裡也安裝。",
+      "needsCli": "這些外掛在那裡已開啟、這裡尚未安裝。安裝需要 claude 命令。",
+      "onDevices": "在 {{devices}} 上",
+      "addsMarketplace": "會同時新增市場 {{source}}"
+    }
+  },
+  "insights": {
+    "title": "洞察",
+    "subtitle": "你的 Agent 在每個會話中載入了什麼，以及你實際用到了哪些 Skill。",
+    "loading": "正在讀取你的會話…",
+    "loadFailed": "無法載入洞察",
+    "never": "從未",
+    "today": "今天",
+    "daysAgo_other": "{{count}} 天前",
+    "budget": {
+      "title": "上下文預算",
+      "hint": "每個已啟用的 Skill 和外掛都會在每次會話中列出，這在你輸入任何內容之前就會消耗 token。條越長，留給你工作的空間越少。",
+      "empty": "沒有 Agent 啟用 Skill 或外掛。",
+      "total": "每個會話約 {{tokens}} token",
+      "item": "Skill 或外掛",
+      "alwaysOn": "每個會話",
+      "onInvoke": "使用時",
+      "uses30": "30 天使用次數",
+      "footnote": "* 根據檔案估算。沒有 * 的外掛數字來自 Claude Code 本身。不計算外掛自帶的 MCP 伺服器。"
+    },
+    "usage": {
+      "title": "Claude Code 中最常用",
+      "source_other": "來自 {{since}} 以來的 {{count}} 個 Claude Code 會話。其他 Agent 不會記錄用到了哪些 Skill。",
+      "noData": "還沒有找到 Claude Code 會話。",
+      "row_other": "30 天內 {{count}} 次 · 共 {{total}} 次 · 最近 {{last}}"
+    },
+    "unused": {
+      "title": "{{days}} 天內未使用",
+      "hint": "這些仍會在每個 Claude Code 會話中佔用上下文。從 Claude Code 移除 Skill 會保留在庫中；關閉外掛會保留安裝。",
+      "none": "Claude Code 中啟用的內容在最近 30 天內都有使用。",
+      "tooEarly": "你的 Claude Code 會話不足 {{days}} 天，暫時無法判斷哪些未使用。",
+      "cost": "每個會話約 {{tokens}} token",
+      "cleanUp_other": "清理 {{count}} 項（節省約 {{tokens}} token）",
+      "confirmTitle_other": "清理 {{count}} 項？",
+      "confirmMessage": "Skill 會從 Claude Code 移除但保留在庫中；外掛會被關閉但保留安裝。之後可以隨時重新開啟。",
+      "confirm": "清理",
+      "cleaned_other": "已清理 {{count}} 項",
+      "cleanFailed_other": "{{count}} 項未能清理"
+    },
+    "projectOnly": {
+      "title": "只在一個專案中使用",
+      "hint": "Claude Code 在每個會話中都會載入這些技能，但你只在一個專案裡用過它們。把技能移到那個專案中，它會留在那裡使用，不再佔用其他會話的上下文。",
+      "onlyIn": "僅在 {{project}}",
+      "move": "移到專案",
+      "confirmTitle": "把 {{name}} 移到 {{project}}？",
+      "confirmMessage": "它會被加入該專案的 Claude Code 技能，並從其他地方的 Claude Code 中移除，在其他會話中節省約 {{tokens}} 個 token。它仍保留在你的技能庫中。",
+      "confirmAddsProject": "該資料夾也會被加入你的專案列表。",
+      "moved": "已把 {{name}} 移到 {{project}}",
+      "moveFailed": "無法移動該技能"
+    },
+    "quality": {
+      "title": "技能品質",
+      "hint": "檢查庫中每個技能有哪些問題，可能讓智慧體找不到、載入不了或選不中它。",
+      "checking": "正在檢查你的技能…",
+      "none_other": "你的 {{count}} 個技能中沒有發現問題。",
+      "tips_other": "{{count}} 個技能有改進建議",
+      "edit": "編輯",
+      "showAll": "顯示全部 {{count}} 個"
+    },
+    "memoryNote": "Claude Code 還會載入你的指令和記憶：每次會話從全域 CLAUDE.md 載入 {{global}}，在專案中最多再載入 {{project}}。",
+    "memoryLink": "審閱記憶",
+    "presets": {
+      "title": "預設",
+      "hint": "應用每個預設後每次會話增加的開銷，以及其中的 Skill 是否互相干擾：名稱相同，或描述過於相似以致智慧體可能選錯。",
+      "empty": "你還沒有預設。",
+      "skills_one": "{{count}} 個 Skill",
+      "skills_other": "{{count}} 個 Skill",
+      "clashes_one": "{{count}} 個 Skill 與本預設中的其他 Skill 衝突",
+      "clashes_other": "{{count}} 個 Skill 與本預設中的其他 Skill 衝突",
+      "problems_one": "{{count}} 個 Skill 自身有問題",
+      "problems_other": "{{count}} 個 Skill 自身有問題",
+      "summary": "應用此預設會讓每次會話增加約 {{tokens}} 個 token；最大的 Skill 被使用時還會再增加 {{heaviest}}。",
+      "unused_one": "其中 {{count}} 個 Skill 最近 30 天未被使用。",
+      "unused_other": "其中 {{count}} 個 Skill 最近 30 天未被使用。",
+      "together": "協同情況",
+      "fitTogether": "沒有衝突：智慧體能區分這些 Skill。",
+      "open": "開啟預設",
+      "strip": "每次會話約 {{tokens}} 個 token",
+      "details": "詳情"
+    },
+    "views": {
+      "label": "洞察檢視",
+      "inbox": "待辦",
+      "map": "地圖",
+      "details": "詳情"
+    },
+    "tabs": {
+      "label": "洞察分割槽",
+      "budget": "預算",
+      "budgetSub": "{{agent}}，每次會話",
+      "presets": "Preset",
+      "presetsSub": "{{heavy}} 個偏重 · {{clashes}} 個有衝突",
+      "presetsOk": "都很輕，無衝突",
+      "cleanup": "清理",
+      "cleanupSub": "每次會話可省 {{tokens}} tokens",
+      "cleanupEarly": "需要 {{days}} 天的記錄",
+      "cleanupOk": "沒有閒置項",
+      "quality": "品質",
+      "qualitySub": "有問題的 Skill",
+      "qualityOk": "全部正常"
+    },
+    "inbox": {
+      "title": "值得處理的事項",
+      "allGood": "一切正常",
+      "allGoodBody": "沒有需要處理的事項。{{agent}} 每次會話載入 {{tokens}} tokens。",
+      "allGoodEmpty": "沒有需要處理的事項。",
+      "seeMap": "檢視每個 Agent 載入的內容",
+      "summary_one": "{{count}} 件值得處理的事",
+      "summary_other": "{{count}} 件值得處理的事",
+      "summarySaves_one": "{{count}} 件值得處理的事 · 每次會話可省 {{tokens}} tokens",
+      "summarySaves_other": "{{count}} 件值得處理的事 · 每次會話可省 {{tokens}} tokens",
+      "saves": "每次會話可省 {{tokens}} tokens",
+      "weighs": "每次會話 {{tokens}} tokens",
+      "more": "等另外 {{count}} 個",
+      "review": "檢視",
+      "removeAll": "全部從 Claude Code 移除",
+      "openPreset": "開啟 Preset",
+      "inDetails": "比較 Preset",
+      "kind": {
+        "unused_one": "{{count}} 個 Skill 30 天未使用",
+        "unused_other": "{{count}} 個 Skill 30 天未使用",
+        "projectOnly_one": "{{count}} 個 Skill 只在一個專案中使用",
+        "projectOnly_other": "{{count}} 個 Skill 只在一個專案中使用",
+        "heavyPreset": "{{preset}} Preset 偏重",
+        "presetClash": "{{preset}} 中的 Skill 有衝突",
+        "quality_one": "{{count}} 個 Skill 可能不會被 Agent 選中",
+        "quality_other": "{{count}} 個 Skill 可能不會被 Agent 選中"
+      },
+      "why": {
+        "heavyPreset": "{{count}} 個 Skill · {{clashes}} 個衝突 · 精簡不需要的",
+        "presetClash": "{{clashes}} 個 Skill 相互重疊，Agent 可能選錯",
+        "heavyPresetNoClash": "{{count}} 個 Skill · 精簡不需要的"
+      }
+    },
+    "map": {
+      "title": "上下文地圖",
+      "hint": "{{agent}} 每次會話載入的全部內容：{{tokens}} tokens。每個方塊是一個技能包，大小按 tokens 計。",
+      "legend": "淡色：30 天未使用 · ⚠：有問題 · 點選方塊進行操作",
+      "unusedCount_one": "{{count}} 個未使用",
+      "unusedCount_other": "{{count}} 個未使用",
+      "unused": "未使用",
+      "problem": "有問題",
+      "turnOff": "關閉外掛",
+      "remove": "從 {{agent}} 移除",
+      "pick": "點選方塊檢視其中內容。",
+      "removed": "已移除 {{name}}",
+      "removeFailed": "無法移除",
+      "confirmTitle": "移除 {{name}}？",
+      "confirmMessage": "它仍保留在技能庫中，只是這個 Agent 不再載入。隨時可以重新部署。",
+      "confirm": "移除"
+    }
+  },
+  "authoring": {
+    "newSkill": "新增技能",
+    "createTitle": "新增技能",
+    "editTitle": "編輯 {{name}}",
+    "edit": "編輯",
+    "close": "關閉",
+    "write": "編寫",
+    "preview": "預覽",
+    "name": "名稱",
+    "nameHint": "小寫字母、數字和連字元，最多 64 個字元。它也是每個智慧體中的資料夾名。",
+    "description": "描述",
+    "descriptionPlaceholder": "按團隊風格格式化 SQL 查詢。當使用者要求整理、格式化或審查 SQL 時使用。",
+    "descriptionHint": "智慧體只憑這段文字選擇技能：寫清楚它做什麼、什麼時候用。",
+    "instructions": "說明",
+    "instructionsPlaceholder": "# SQL 格式化\n\n選中這個技能後，智慧體應該一步步做什麼。",
+    "sourceWarning": "這個技能有可更新的來源。更新它會覆蓋你的修改。",
+    "noFindings": "沒有發現問題。",
+    "fixErrors": "修正錯誤後才能儲存。",
+    "save": "儲存",
+    "create": "建立技能",
+    "saved": "已儲存 {{name}}",
+    "created": "已建立 {{name}}。為某個智慧體啟用後即可使用。",
+    "discardPrompt": "放棄你的修改？",
+    "keepEditing": "繼續編輯",
+    "discard": "放棄",
+    "autoFix": "自動修復",
+    "autoFixHint": "自動修復 YAML 引號、不可見字元和缺失的技能名稱",
+    "autoFixApplied": "已應用 {{count}} 項自動修復",
+    "autoFixNoChanges": "未能自動修復任何項",
+    "fixWithAi": "AI 修復",
+    "fixingWithAi": "Claude 正在修復...",
+    "fixWithAiHint": "讓 Claude 重寫或改進技能描述與名稱",
+    "aiFixApplied": "已應用 AI 修復建議",
+    "aiFixFailed": "AI 修復失敗"
+  },
+  "quality": {
+    "panelTitle": "品質檢查",
+    "severity": {
+      "error": "錯誤",
+      "warning": "警告",
+      "info": "建議"
+    },
+    "codes": {
+      "no_skill_md": "資料夾中沒有 SKILL.md。",
+      "unreadable": "SKILL.md 無法作為文本讀取，或大於 2 MB。",
+      "no_frontmatter": "SKILL.md 必須以包含名稱和描述的 --- 塊開頭。",
+      "frontmatter_invalid": "--- 塊不是有效的 YAML：{{reason}}",
+      "name_missing": "沒有名稱。Claude Code 會改用資料夾名，但遵循 Agent Skills 格式的智慧體要求必須有名稱。",
+      "name_too_long": "名稱有 {{length}} 個字元，上限是 {{max}}。",
+      "name_format": "名稱只能使用小寫字母、數字和單個連字元；有些智慧體會拒絕其他名稱。",
+      "description_missing": "沒有描述。智慧體靠描述選擇技能，所以這個技能永遠不會被選中。",
+      "description_too_long": "描述有 {{length}} 個字元，上限是 {{max}}。",
+      "description_short": "描述只有 {{length}} 個字元，太短，智慧體無法判斷何時使用它。",
+      "description_no_when": "寫明何時使用這個技能（\"Use when …\"），而不只是它做什麼。",
+      "body_empty": "--- 塊下面沒有說明。",
+      "body_long": "說明有 {{lines}} 行。超過 {{max}} 行時，把細節移到技能連結的檔案中，需要時才讀取。",
+      "broken_link": "說明連結到 {{target}}，但它不在技能資料夾中。",
+      "invisible_chars": "SKILL.md 含有 {{count}} 個不可見字元，第一個在第 {{line}} 行。它們可以對你隱藏文字，而智慧體仍會讀到。",
+      "duplicate_name": "{{other}} 的名稱相同。同時擁有兩者的智慧體只能看到其中一個。",
+      "description_overlap": "描述與 {{other}} 的有 {{percent}}% 相同。智慧體可能選錯。",
+      "secret_like": "似乎包含 {{kind}}。這裡的內容每次被讀取都會發送給模型；請刪除它並更換金鑰。",
+      "instructions_large": "每次會話都會載入約 {{tokens}} 個 token。把很少用到的部分移到 Skill 中，僅在使用時載入。",
+      "not_in_index": "MEMORY.md 中沒有提到它，所以 Claude 不知道它的存在。",
+      "memory_large": "{{kb}} KB：每次讀取都要花費數千個 token。請拆分它，或把它變成 Skill。",
+      "stale_path": "提到的檔案在這臺電腦上找不到：{{paths}}",
+      "global_candidate": "它與你本人有關，而不是這個專案。如果處處適用，請移到全域 CLAUDE.md。",
+      "similar_memory": "與 {{other}} 有 {{percent}}% 相同。保留一個；如果處處適用，可移到全域 CLAUDE.md。",
+      "index_too_long": "MEMORY.md 有 {{lines}} 行；Claude Code 只加載前 {{max}} 行，其餘部分永遠不會被看到。",
+      "index_broken_link": "MEMORY.md 指向的 {{file}} 已不存在。",
+      "index_missing": "沒有 MEMORY.md，所以 Claude 每次會話開始時都不知道這些記憶的存在。"
+    }
+  },
+  "memory": {
+    "title": "記憶",
+    "subtitle": "Claude Code 對每個專案記住的內容，以及每次會話都會載入的 CLAUDE.md 指令。",
+    "loading": "正在讀取記憶…",
+    "loadFailed": "無法讀取 Claude Code 的記憶",
+    "readFailed": "無法讀取這條記憶",
+    "summary": "概覽",
+    "hint": "這些筆記由 Claude 在工作時自己寫下。在這裡審閱：刪除錯誤或過時的內容，把與你本人有關的移到全域 CLAUDE.md，把操作步驟變成 Skill。記憶不會被納入備份。",
+    "stats": {
+      "global": "全域 CLAUDE.md（token）",
+      "projects": "專案",
+      "memories": "記憶",
+      "problems": "問題"
+    },
+    "none": "無",
+    "search": "搜尋記憶",
+    "onlyProblems": "只看有問題的",
+    "globalTitle": "全域指令",
+    "noGlobal": "你還沒有全域 CLAUDE.md。把記憶移到那裡時會自動建立。",
+    "projectsTitle": "專案",
+    "empty": "Claude Code 還沒有儲存任何記憶。",
+    "noMatch": "沒有匹配的記憶。",
+    "folderUnknown": "找不到專案資料夾（{{slug}}）",
+    "count_one": "{{count}} 條記憶",
+    "count_other": "{{count}} 條記憶",
+    "everySession": "每次會話 {{tokens}}",
+    "whenRead": "讀取時 {{tokens}}",
+    "kinds": {
+      "user": "關於你",
+      "feedback": "反饋",
+      "project": "專案",
+      "reference": "參考"
+    },
+    "makeSkill": "變成 Skill",
+    "moveToGlobal": "移到全域 CLAUDE.md",
+    "delete": "刪除",
+    "deleteTitle": "刪除記憶",
+    "deleteConfirm": "從 {{project}} 中刪除“{{name}}”？Claude 將忘記它，MEMORY.md 中對應的行也會被移除。副本會儲存在應用的 memory-trash 資料夾中。",
+    "moveTitle": "移到全域 CLAUDE.md",
+    "moveConfirm": "把“{{name}}”加入全域 CLAUDE.md，讓 Claude 在所有專案中遵循它，並從 {{project}} 中移除？之後每次會話都會載入它。",
+    "deleted": "已刪除“{{name}}”",
+    "backupAt": "副本位於 {{path}}",
+    "deleteFailed": "無法刪除這條記憶",
+    "promoted": "已把“{{name}}”移到全域 CLAUDE.md",
+    "promoteFailed": "無法移動這條記憶",
+    "skillCreated": "Skill 已建立。如果它取代了這條記憶，可以刪除記憶。"
   }
 }

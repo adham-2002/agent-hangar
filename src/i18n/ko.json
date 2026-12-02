@@ -13,7 +13,12 @@
     "newPreset": "새 프리셋",
     "projects": "프로젝트 워크스페이스",
     "addProject": "프로젝트 연결",
-    "settings": "설정"
+    "settings": "설정",
+    "plugins": "플러그인",
+    "insights": "인사이트",
+    "memory": "메모리",
+    "presetLoad": "세션마다 약 {{tokens}} 토큰 · 충돌 {{clashes}}건",
+    "insightsTodo": "인사이트에서 처리할 일 {{count}}건"
   },
   "help": {
     "eyebrow": "가이드",
@@ -111,7 +116,8 @@
       "pendingSkills": "스킬 {{count}}개에 아직 백업하지 않은 변경이 있습니다.",
       "remoteOnly": "다른 기기에서 올린 업데이트",
       "remoteOnlyDesc": "다른 기기에서 업데이트 {{remote}}건을 올렸습니다. 동기화하면 다른 기기의 업데이트만 이 기기에 합칩니다. 이 기기의 내용은 업로드하거나 덮어쓰지 않습니다.",
-      "pendingBothDesc": "로컬 변경 {{local}}건, 원격 업데이트 {{remote}}건. 동기화하면 스킬 단위로 양쪽을 합치며 어느 쪽도 상대를 덮어쓰지 않습니다."
+      "pendingBothDesc": "로컬 변경 {{local}}건, 원격 업데이트 {{remote}}건. 동기화하면 스킬 단위로 양쪽을 합치며 어느 쪽도 상대를 덮어쓰지 않습니다.",
+      "syncedAt": "마지막 백업: {{when}}"
     },
     "actions": {
       "backupNow": "지금 백업",
@@ -348,8 +354,11 @@
       "summary": {
         "binary": "바이너리 파일이 바뀌었습니다",
         "too_large": "파일이 바뀌었지만 너무 커서 내용을 미리 보지 못합니다",
-        "permission_only": "파일 권한만 바뀌었습니다"
-      }
+        "permission_only": "파일 권한만 바뀌었습니다",
+        "omitted": "파일이 변경되었지만 변경량이 많아 여기서 내용을 불러올 수 없습니다"
+      },
+      "collapsedHint": "파일 {{count}}개가 변경되었습니다. 파일을 눌러 변경 내용을 확인하세요.",
+      "truncated": "변경된 파일 중 처음 {{count}}개만 표시합니다. 변경된 파일이 더 있습니다. 업데이트하면 모든 변경 사항이 적용됩니다."
     },
     "localSource": "로컬 라이브러리",
     "agentCount": "에이전트 {{count}}개",
@@ -402,7 +411,8 @@
       "local": "로컬",
       "import": "가져옴",
       "git": "Git",
-      "skillssh": "skills.sh"
+      "skillssh": "skills.sh",
+      "website": "웹사이트"
     },
     "tags": {
       "filter": "태그",
@@ -418,7 +428,10 @@
       "manageHint": "오른쪽 버튼을 눌러 이름을 바꾸거나 삭제하세요",
       "tagRenamed": "태그 이름을 바꿨습니다",
       "tagDeleted": "태그를 삭제했습니다",
-      "deleteConfirm": "모든 스킬에서 \"{{tag}}\" 태그를 뺄까요?"
+      "deleteConfirm": "모든 스킬에서 \"{{tag}}\" 태그를 뺄까요?",
+      "showAll": "{{count}}개 모두 보기",
+      "showFewer": "간략히 보기",
+      "foldedSelected": "({{count}}개 선택됨)"
     },
     "selectMode": "선택",
     "selectedCount": "{{count}}개 선택됨",
@@ -462,6 +475,94 @@
       "apply": "{{count}}개 동기화",
       "noAgents": "설치되어 있고 사용 중인 에이전트가 없습니다.",
       "allSynced": "선택한 스킬이 모두 이 에이전트에 이미 있습니다"
+    },
+    "agentTogglePendingSync": "동기화 대기 중",
+    "agentTogglePendingSyncHint": "이 프리셋에서 사용 중이지만 아직 이 에이전트에 배포되지 않았습니다. 눌러서 배포하세요.",
+    "groupBySource": "출처별로 묶기",
+    "sourcePicker": {
+      "label": "출처",
+      "clear": "출처 필터 지우기",
+      "unknownSource": "분류 안 됨"
+    },
+    "notShownCount": "(표시 안 함 {{count}}개)",
+    "batchDeleteConfirmWithHidden": "선택한 스킬 {{count}}개(목록에 표시되지 않은 {{hidden}}개 포함)를 영구히 삭제할까요? 중앙 라이브러리 파일, 프리셋 연결, 모든 에이전트의 사본, 프로젝트 작업 공간에서 변경되지 않은 사본까지 함께 지워집니다. 프로젝트에서 직접 편집한 사본은 남습니다.",
+    "deleteLeftBehind_other": "디스크에 사본 {{count}}개가 남았습니다",
+    "batchAssignPresets": "프리셋 ({{count}})",
+    "batchPresetAdded": "스킬-프리셋 연결 {{count}}건을 추가했습니다",
+    "batchPresetFailed": "프리셋 연결 {{count}}건이 실패했습니다",
+    "batchPresetDialog": {
+      "title": "스킬 {{count}}개를 프리셋에 추가",
+      "description": "추가할 프리셋을 고르세요. 아직 어떤 프리셋에도 없는 스킬만 추가됩니다. 하나씩 빼려면 프리셋이나 스킬 상세에서 하세요.",
+      "apply": "{{count}}개 추가",
+      "noPresets": "아직 프리셋이 없습니다.",
+      "allAssigned": "선택한 스킬이 모두 이미 이 프리셋에 있습니다"
+    },
+    "sourceGroup": {
+      "select": "{{source}}의 스킬 모두 선택",
+      "actions": "{{source}}에 대한 작업",
+      "agentAdd": "{{agent}}: {{total}}개 중 {{deployed}}개 설치됨 · 눌러서 모두 설치",
+      "agentRemove": "{{agent}}: {{total}}개 모두 설치됨 · 눌러서 모두 제거",
+      "packInstalled_other": "{{source}}의 스킬 {{count}}개를 {{agent}}에 설치했습니다",
+      "packRemoved_other": "{{source}}의 스킬 {{count}}개를 {{agent}}에서 제거했습니다",
+      "packFailed_other": "{{agent}}에서 스킬 {{count}}개를 업데이트하지 못했습니다"
+    },
+    "pluginPacks": {
+      "title": "Claude Code 플러그인",
+      "hint": "Claude Code 플러그인으로 설치된 팩입니다. Claude Code가 이 안의 스킬을 관리하며, 여기서 플러그인을 켜거나 끌 수 있습니다.",
+      "badge": "플러그인",
+      "alsoInLibrary": "라이브러리에도 있음",
+      "alsoPlugin": "플러그인이기도 함",
+      "toggle": "Claude Code에서 {{name}} 켜기/끄기",
+      "openInPlugins": "플러그인에서 열기",
+      "noSkills": "이 플러그인에는 스킬이 들어 있지 않습니다.",
+      "managedByClaude": "Claude Code가 관리합니다. 변경 사항은 새 Claude Code 세션부터 적용됩니다.",
+      "turnedOn": "새 Claude Code 세션부터 {{name}}을(를) 켰습니다",
+      "turnedOff": "새 Claude Code 세션부터 {{name}}을(를) 껐습니다"
+    },
+    "duplicatePack": {
+      "title": "{{source}}이(가) Claude Code에 라이브러리 스킬과 플러그인 {{plugin}}으로 중복 설치되어 있습니다",
+      "description_other": "Claude Code가 스킬 {{count}}개를 두 번 불러옵니다: {{names}}",
+      "disablePlugin": "플러그인 끄기",
+      "removeLibrary_other": "Claude Code에서 라이브러리 스킬 {{count}}개 제거"
+    },
+    "presetEmpty": {
+      "title": "이 프리셋에는 아직 사용 설정된 것이 없습니다",
+      "hint": "모든 스킬을 보고 이 프리셋에서 사용할 것을 고르세요.",
+      "showAll": "모든 스킬 보기"
+    },
+    "packCard": {
+      "more": "+{{count}}개 더",
+      "less": "간략히 보기",
+      "updates_other": "업데이트 {{count}}건",
+      "issues_other": "문제 {{count}}건",
+      "enabledOf": "{{enabled}}/{{total}}",
+      "enableAll": "이 프리셋에서 팩 전체 사용",
+      "disableAll": "이 프리셋에서 팩 전체 사용 안 함",
+      "individual": "개별 스킬",
+      "unusedTag": "미사용",
+      "unusedHint": "Claude Code가 불러오지만 30일간 사용하지 않았습니다",
+      "unused_other": "미사용 {{count}}개"
+    },
+    "agents": {
+      "all": "모든 에이전트",
+      "none": "배포 안 함",
+      "count_other": "{{total}}개 중 {{count}}개 에이전트",
+      "partly": "{{agents}} (일부)",
+      "edit": "에이전트: {{summary}}",
+      "title": "에이전트별 사용 설정"
+    },
+    "maintenance": {
+      "title": "업데이트",
+      "upToDate": "모든 스킬이 최신 상태입니다.",
+      "backup": "백업: {{status}}"
+    },
+    "filtersPanel": {
+      "title": "필터",
+      "type": "종류",
+      "source": "출처",
+      "active": "적용 중인 필터",
+      "remove": "{{name}} 지우기",
+      "clear": "모두 지우기"
     }
   },
   "install": {
@@ -789,7 +890,14 @@
     "trayIconDesc": "시스템 트레이 아이콘으로 창을 빠르게 열거나 앱을 종료합니다.",
     "trayIcon_on": "표시",
     "trayIcon_off": "숨김",
-    "trayIconOffHint": "트레이 아이콘을 숨겼으므로 창을 닫으면 앱이 종료됩니다."
+    "trayIconOffHint": "트레이 아이콘을 숨겼으므로 창을 닫으면 앱이 종료됩니다.",
+    "agentIcon": "아이콘",
+    "noIcon": "아이콘 없음",
+    "changeAgentIcon": "아이콘 변경",
+    "repoPathTargetNotEmpty": "{{path}}이(가) 비어 있지 않습니다. 중앙 저장소로 쓸 빈 폴더나 새 폴더를 선택하세요.",
+    "repoPathTargetInsideLibrary": "{{path}}이(가) 현재 라이브러리 안에 있습니다. 라이브러리 바깥의 폴더를 선택하세요.",
+    "whatsNew": "새 소식",
+    "basedOn": "감사의 말: Tianliang Zhang의 skills-manager(MIT)를 기반으로 제작했습니다"
   },
   "closeAction": {
     "title": "닫기 동작",
@@ -820,7 +928,8 @@
     "search": "검색",
     "goToSettings": "설정",
     "expandAll": "모두 보기",
-    "collapse": "접기"
+    "collapse": "접기",
+    "diffTooLarge": "비교하기에 줄 수가 너무 많습니다"
   },
   "addFromLibrary": {
     "title": "라이브러리에서 추가",
@@ -862,7 +971,10 @@
       "remove": "눌러서 이 에이전트에서 빼기",
       "conflict": "라이브러리에서 스킬 이름을 먼저 바꾸세요",
       "unavailable": "대상 에이전트를 먼저 고르세요"
-    }
+    },
+    "hiddenByFilters": "(현재 필터로 {{count}}개 숨김)",
+    "removeConfirmTitle": "작업 공간에서 제거",
+    "removeConfirm": "{{project}} ({{agent}})에서 \"{{skill}}\" 폴더를 영구히 삭제할까요? 이 작업은 되돌릴 수 없습니다."
   },
   "preset": {
     "create": "새 프리셋",
@@ -1015,7 +1127,10 @@
     "batchTagsUpdated": "센터 스킬 {{count}}개의 태그를 수정했습니다",
     "batchTagsFailed": "센터 스킬 {{count}}개의 태그를 수정하지 못했습니다",
     "batchTagScopeNote": "태그는 중앙 라이브러리에 저장되므로 수정하면 이 스킬을 사용하는 모든 프로젝트에 적용됩니다. 이 프로젝트에만 있는 로컬 스킬은 변경되지 않습니다.",
-    "revealInFileManager": "{{app}}에서 열기"
+    "revealInFileManager": "{{app}}에서 열기",
+    "removeUnsyncedTitle": "작업 공간 사본 삭제",
+    "removeUnsyncedConfirm": "이 사본에는 중앙 라이브러리에 없는 내용이 있을 수 있습니다. 계속하면 영구히 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+    "removeUnsyncedConfirmWithOthers": "이 사본에는 중앙 라이브러리에 없는 내용이 있을 수 있습니다. 계속하면 이 프리셋에서 중앙 라이브러리와 일치하는 다른 사본 {{count}}개와 함께 영구히 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
   },
   "presetActions": {
     "button": "프리셋 적용",
@@ -1048,7 +1163,8 @@
     "statusPartial": "{{installed}} / {{total}}",
     "statusInactive": "추가 안 됨",
     "activate": "활성화",
-    "deactivate": "비활성화"
+    "deactivate": "비활성화",
+    "removePreset": "이 작업 공간에서 {{name}} 제거"
   },
   "presetBar": {
     "shiftClickHint": "{{name}}, Shift+클릭으로 전환",
@@ -1115,7 +1231,398 @@
       "deleteLocalSelected": "{{count}}개 영구 삭제",
       "deleteLocalBatchConfirm": "{{agent}}에서 로컬 스킬 {{count}}개를 영구 삭제할까요? 이 스킬은 이 에이전트의 폴더에만 있어 복구할 수 없습니다.",
       "deletedLocalBatch": "로컬 스킬 {{count}}개를 삭제했습니다",
-      "deleteLocalBatchFailed": "로컬 스킬 {{count}}개를 삭제하지 못했습니다"
+      "deleteLocalBatchFailed": "로컬 스킬 {{count}}개를 삭제하지 못했습니다",
+      "importToLibrary": "라이브러리로 가져오기",
+      "assignPresets": "프리셋에 배정",
+      "importAndAssignPreset": "라이브러리로 가져와서 프리셋에 추가",
+      "filters": {
+        "all": "전체",
+        "inSync": "동기화됨",
+        "localOnly": "로컬에만 있음",
+        "outOfSync": "변경됨"
+      },
+      "batchUpload": "라이브러리로 가져오기 ({{count}})",
+      "batchUploaded": "스킬 {{count}}개를 라이브러리로 가져왔습니다",
+      "batchUploadFailed": "스킬 {{count}}개를 가져오지 못했습니다",
+      "batchPull": "라이브러리에서 받기 ({{count}})",
+      "batchPulled": "라이브러리에서 스킬 {{count}}개를 업데이트했습니다",
+      "batchPullFailed": "스킬 {{count}}개를 받아오지 못했습니다",
+      "batchPresetImportNote": "로컬에만 있는 스킬 {{count}}개는 선택한 프리셋에 추가되기 전에 라이브러리로 자동으로 가져와집니다."
     }
+  },
+  "errorBoundary": {
+    "title": "문제가 발생했습니다",
+    "description": "창에서 예기치 않은 오류가 발생했습니다. 새로고침하면 계속할 수 있습니다. 계속 발생하면 아래 세부 정보를 복사해 GitHub 이슈로 남겨 주세요.",
+    "copy": "세부 정보 복사",
+    "copied": "복사했습니다",
+    "exportLogs": "로그 내보내기",
+    "exportLogsDone": "로그를 {{path}}에 저장했습니다",
+    "exportLogsFailed": "로그를 내보내지 못했습니다.",
+    "reload": "새로고침"
+  },
+  "whatsNew": {
+    "title": "새 소식",
+    "gotIt": "확인했습니다",
+    "fullChangelog": "전체 변경 내역",
+    "close": "닫기"
+  },
+  "plugins": {
+    "title": "플러그인",
+    "subtitle": "이 기기에 설치된 Claude Code 플러그인을 관리합니다.",
+    "refresh": "새로고침",
+    "searchPlaceholder": "플러그인 검색",
+    "appliesToNewSessions": "변경 사항은 새 Claude Code 세션부터 적용됩니다.",
+    "empty": "설치된 플러그인이 없습니다",
+    "emptyHint": "Claude Code에 설치한 플러그인이 여기에 표시됩니다.",
+    "noMatch": "검색 결과와 일치하는 플러그인이 없습니다.",
+    "notInstalled": "설치 안 됨",
+    "filesMissing": "파일 없음",
+    "filesMissingHint": "이 플러그인의 파일이 디스크에서 사라졌습니다. Claude Code에서 다시 설치하세요.",
+    "toggleTitle": "{{name}} 사용",
+    "toggleFailed": "플러그인을 업데이트하지 못했습니다",
+    "loadFailed": "플러그인을 불러오지 못했습니다",
+    "skillsCount_other": "스킬 {{count}}개",
+    "commandsCount_other": "명령어 {{count}}개",
+    "agentsCount_other": "에이전트 {{count}}개",
+    "mcpCount_other": "MCP 서버 {{count}}개",
+    "detail": {
+      "skills": "스킬",
+      "commands": "명령어",
+      "agents": "에이전트",
+      "mcp": "MCP 서버",
+      "hooks": "훅 포함"
+    },
+    "tabs": {
+      "installed": "설치됨",
+      "browse": "둘러보기",
+      "marketplaces": "마켓플레이스"
+    },
+    "browseCta": "플러그인 둘러보기",
+    "cli": {
+      "missing": "claude 명령어를 찾을 수 없습니다",
+      "missingHint": "플러그인 설치, 업데이트, 제거는 Claude Code를 통해 이루어집니다. 공식 설치 프로그램으로 Claude Code를 설치한 뒤 이 페이지를 다시 여세요. 플러그인을 켜고 끄는 기능은 이것 없이도 작동합니다."
+    },
+    "ops": {
+      "menu": "{{name}}에 대한 작업",
+      "update": "업데이트",
+      "uninstall": "제거",
+      "installLabel": "{{name}} 설치",
+      "updateLabel": "{{name}} 업데이트",
+      "installed": "{{name}}을(를) 설치했습니다",
+      "updated": "{{name}}을(를) 업데이트했습니다",
+      "uninstalled": "{{name}}을(를) 제거했습니다",
+      "failed": "플러그인 작업이 실패했습니다",
+      "restartNote": "새 Claude Code 세션부터 적용됩니다.",
+      "uninstallTitle": "{{name}}을(를) 제거할까요?",
+      "uninstallMessage": "Claude Code가 이 플러그인과 거기 포함된 모든 것을 제거합니다. 저장된 데이터도 함께 삭제됩니다. 둘러보기에서 다시 설치할 수 있습니다.",
+      "commandTitle": "마켓플레이스의 명령어를 실행할까요?",
+      "commandMessage": "{{action}}을(를) 실행하려면 플러그인의 마켓플레이스가 지정한 아래 명령어를 실행해야 합니다. 이 컴퓨터에서 사용자 권한으로 실행됩니다. 이 마켓플레이스를 신뢰하는 경우에만 계속하세요.",
+      "commandRun": "실행"
+    },
+    "browse": {
+      "searchPlaceholder": "마켓플레이스의 모든 플러그인 검색",
+      "refreshCatalogs": "카탈로그 새로고침",
+      "catalogsRefreshed": "마켓플레이스 카탈로그를 새로고침했습니다",
+      "loading": "플러그인 카탈로그를 불러오는 중…",
+      "loadFailed": "플러그인 카탈로그를 불러오지 못했습니다",
+      "noMatch": "검색 결과와 일치하는 플러그인이 없습니다.",
+      "showing": "{{total}}개 중 {{shown}}개 표시 중",
+      "installs_other": "설치 {{count}}회",
+      "installed": "설치됨",
+      "install": "설치",
+      "showMore": "더 보기"
+    },
+    "markets": {
+      "addPlaceholder": "owner/repo, git URL 또는 로컬 경로",
+      "addHint": "마켓플레이스는 플러그인 카탈로그입니다. 추가하면 둘러보기에 그 플러그인이 표시됩니다.",
+      "add": "추가",
+      "addLabel": "{{source}} 추가",
+      "added": "마켓플레이스 {{source}}을(를) 추가했습니다",
+      "empty": "설정된 마켓플레이스가 없습니다.",
+      "loadFailed": "마켓플레이스를 불러오지 못했습니다",
+      "update": "카탈로그 새로고침",
+      "updated": "{{name}}을(를) 새로고침했습니다",
+      "remove": "제거",
+      "removed": "마켓플레이스 {{name}}을(를) 제거했습니다",
+      "removeTitle": "마켓플레이스 {{name}}을(를) 제거할까요?",
+      "removeMessage": "둘러보기에서 카탈로그가 사라집니다. 이미 여기서 설치한 플러그인을 어떻게 할지는 Claude Code가 결정합니다."
+    },
+    "syncedBadge": "claude.ai에서 관리",
+    "syncedHint": "claude.ai 계정에서 동기화되었습니다. 변경은 그곳에서 하세요. Agent Hangar는 보여주기만 합니다.",
+    "updates": {
+      "badge": "업데이트 가능",
+      "badgeVersion": "{{version}}(으)로 업데이트",
+      "updateNow": "지금 업데이트",
+      "hint": "마지막 카탈로그 새로고침 기준으로 마켓플레이스에 더 새로운 버전이 있습니다. 둘러보기에서 카탈로그를 새로고침해 다시 확인하세요."
+    },
+    "skillSheet": {
+      "from": "플러그인 {{plugin}}에서 제공 · Claude Code가 관리"
+    },
+    "otherDevices": {
+      "title_other": "다른 컴퓨터의 플러그인 {{count}}개",
+      "hint": "백업 기록에 따르면 그곳에서는 켜져 있지만 여기에는 설치되어 있지 않습니다. 원하는 것을 여기에도 설치하세요.",
+      "needsCli": "그곳에서는 켜져 있지만 여기에는 설치되어 있지 않습니다. 설치하려면 claude 명령어가 필요합니다.",
+      "onDevices": "{{devices}}에 있음",
+      "addsMarketplace": "마켓플레이스 {{source}}도 함께 추가됨"
+    }
+  },
+  "insights": {
+    "title": "인사이트",
+    "subtitle": "에이전트가 매 세션에 불러오는 것과 실제로 사용하는 스킬을 보여줍니다.",
+    "loading": "세션을 읽는 중…",
+    "loadFailed": "인사이트를 불러오지 못했습니다",
+    "never": "없음",
+    "today": "오늘",
+    "daysAgo_other": "{{count}}일 전",
+    "budget": {
+      "title": "컨텍스트 예산",
+      "hint": "사용 설정된 모든 스킬과 플러그인은 매 세션에 목록으로 포함되며, 이 목록은 아무것도 입력하기 전에 토큰을 소모합니다. 막대가 클수록 작업에 쓸 공간이 줄어듭니다.",
+      "empty": "스킬이나 플러그인을 사용 중인 에이전트가 없습니다.",
+      "total": "매 세션 약 {{tokens}} 토큰",
+      "item": "스킬/플러그인",
+      "alwaysOn": "매 세션",
+      "onInvoke": "사용할 때",
+      "uses30": "사용 횟수 (30일)",
+      "footnote": "* 파일을 기준으로 추정한 값입니다. *가 없는 플러그인 수치는 Claude Code 자체 수치입니다. 번들된 MCP 서버는 포함하지 않습니다."
+    },
+    "usage": {
+      "title": "Claude Code에서 가장 많이 사용함",
+      "source_other": "{{since}} 이후 Claude Code 세션 {{count}}건 기준입니다. 다른 에이전트는 어떤 스킬을 사용하는지 기록하지 않습니다.",
+      "noData": "아직 Claude Code 세션을 찾지 못했습니다.",
+      "row_other": "30일간 {{count}}회 사용 · 전체 {{total}}회 · 마지막 {{last}}"
+    },
+    "unused": {
+      "title": "{{days}}일간 미사용",
+      "hint": "이들은 여전히 매 Claude Code 세션에서 컨텍스트를 소모합니다. Claude Code에서 스킬을 제거해도 라이브러리에는 남고, 플러그인을 꺼도 설치 상태는 유지됩니다.",
+      "none": "Claude Code에서 사용 설정한 것은 모두 최근 30일 안에 사용되었습니다.",
+      "tooEarly": "Claude Code 세션 기록이 {{days}}일이 안 되어, 아직 미사용으로 판단하기에는 너무 이릅니다.",
+      "cost": "세션당 약 {{tokens}} 토큰",
+      "cleanUp_other": "{{count}}개 정리 (약 {{tokens}} 토큰 절약)",
+      "confirmTitle_other": "{{count}}개 항목을 정리할까요?",
+      "confirmMessage": "스킬은 Claude Code에서 제거되지만 라이브러리에는 남고, 플러그인은 꺼지지만 설치 상태는 유지됩니다. 나중에 언제든 다시 켤 수 있습니다.",
+      "confirm": "정리",
+      "cleaned_other": "{{count}}개 항목을 정리했습니다",
+      "cleanFailed_other": "{{count}}개 항목을 정리하지 못했습니다"
+    },
+    "projectOnly": {
+      "title": "한 프로젝트에서만 사용함",
+      "hint": "Claude Code는 이 스킬들을 매 세션에 불러오지만, 실제로는 한 프로젝트에서만 사용했습니다. 스킬을 그 프로젝트로 옮기면 그곳에는 남고 다른 곳에서는 컨텍스트를 소모하지 않습니다.",
+      "onlyIn": "{{project}}에서만",
+      "move": "프로젝트로 이동",
+      "confirmTitle": "{{name}}을(를) {{project}}(으)로 옮길까요?",
+      "confirmMessage": "프로젝트의 Claude Code 스킬로 추가되고 다른 모든 곳의 Claude Code에서는 제거되어, 다른 세션에서 약 {{tokens}} 토큰을 절약합니다. 라이브러리에는 남습니다.",
+      "confirmAddsProject": "이 폴더가 프로젝트 목록에도 추가됩니다.",
+      "moved": "{{name}}을(를) {{project}}(으)로 옮겼습니다",
+      "moveFailed": "스킬을 옮기지 못했습니다"
+    },
+    "quality": {
+      "title": "스킬 품질",
+      "hint": "라이브러리의 각 스킬을 에이전트가 찾거나, 불러오거나, 선택하는 데 방해가 될 수 있는 것들입니다.",
+      "checking": "스킬을 확인하는 중…",
+      "none_other": "스킬 {{count}}개에서 문제를 찾지 못했습니다.",
+      "tips_other": "제안 사항이 있는 스킬 {{count}}개",
+      "edit": "편집",
+      "showAll": "{{count}}개 모두 보기"
+    },
+    "memoryNote": "Claude Code는 지시 사항과 메모리도 불러옵니다: 매 세션에 전역 CLAUDE.md에서 {{global}}, 프로젝트에서 최대 {{project}} 추가로 불러옵니다.",
+    "memoryLink": "메모리 검토",
+    "presets": {
+      "title": "프리셋",
+      "hint": "각 프리셋을 적용했을 때 매 세션에 추가되는 것과, 스킬끼리 서로 방해하는지를 보여줍니다. 이름이 같은 스킬 두 개, 혹은 설명이 너무 비슷해 에이전트가 잘못 고를 수 있는 경우입니다.",
+      "empty": "아직 프리셋이 없습니다.",
+      "skills_other": "스킬 {{count}}개",
+      "clashes_other": "이 프리셋에서 다른 스킬과 충돌하는 스킬 {{count}}개",
+      "problems_other": "자체 문제가 있는 스킬 {{count}}개",
+      "summary": "이 프리셋을 적용하면 매 세션에 약 {{tokens}} 토큰이 추가되며, 가장 큰 스킬은 사용할 때 {{heaviest}}이(가) 더 추가됩니다.",
+      "unused_other": "스킬 중 {{count}}개가 최근 30일간 사용되지 않았습니다.",
+      "together": "함께 작동",
+      "fitTogether": "충돌 없음: 에이전트가 이 스킬들을 구분할 수 있습니다.",
+      "open": "프리셋 열기",
+      "strip": "매 세션 ≈{{tokens}} 토큰",
+      "details": "상세"
+    },
+    "views": {
+      "label": "인사이트 보기",
+      "inbox": "받은함",
+      "map": "맵",
+      "details": "상세"
+    },
+    "tabs": {
+      "label": "인사이트 섹션",
+      "budget": "예산",
+      "budgetSub": "{{agent}}, 매 세션",
+      "presets": "프리셋",
+      "presetsSub": "{{heavy}}개 과다 · 충돌 {{clashes}}건",
+      "presetsOk": "모두 가볍고 충돌 없음",
+      "cleanup": "정리",
+      "cleanupSub": "세션당 {{tokens}} 토큰 절약",
+      "cleanupEarly": "기록이 {{days}}일 더 필요함",
+      "cleanupOk": "유휴 항목 없음",
+      "quality": "품질",
+      "qualitySub": "문제가 있는 스킬",
+      "qualityOk": "모두 양호"
+    },
+    "inbox": {
+      "title": "처리할 만한 일",
+      "allGood": "모두 양호",
+      "allGoodBody": "처리할 일이 없습니다. {{agent}}이(가) 매 세션 {{tokens}} 토큰을 불러옵니다.",
+      "allGoodEmpty": "처리할 일이 없습니다.",
+      "seeMap": "에이전트별로 불러오는 것 보기",
+      "summary_other": "처리할 만한 일 {{count}}건",
+      "summarySaves_other": "처리할 만한 일 {{count}}건 · 세션당 {{tokens}} 토큰 절약",
+      "saves": "세션당 {{tokens}} 토큰 절약",
+      "weighs": "매 세션 {{tokens}} 토큰",
+      "more": "+{{count}}개 더",
+      "review": "검토",
+      "removeAll": "Claude Code에서 모두 제거",
+      "openPreset": "프리셋 열기",
+      "inDetails": "프리셋 비교",
+      "kind": {
+        "unused_other": "30일간 미사용 스킬 {{count}}개",
+        "projectOnly_other": "한 프로젝트에서만 사용한 스킬 {{count}}개",
+        "heavyPreset": "{{preset}} 프리셋이 무겁습니다",
+        "presetClash": "{{preset}}에서 스킬이 충돌합니다",
+        "quality_other": "에이전트가 잘못 고를 수 있는 스킬 {{count}}개"
+      },
+      "why": {
+        "heavyPreset": "스킬 {{count}}개 · 충돌 {{clashes}}건 · 필요 없는 것을 정리하세요",
+        "presetClash": "스킬 {{clashes}}개가 겹쳐서 에이전트가 잘못 고를 수 있습니다",
+        "heavyPresetNoClash": "스킬 {{count}}개 · 필요 없는 것을 정리하세요"
+      }
+    },
+    "map": {
+      "title": "컨텍스트 맵",
+      "hint": "{{agent}}이(가) 매 세션에 불러오는 모든 것: {{tokens}} 토큰. 각 블록은 팩이며, 토큰 양에 따라 크기가 정해집니다.",
+      "legend": "흐림: 30일간 미사용 · ⚠: 문제 있음 · 블록을 눌러 작업하세요",
+      "unusedCount_other": "{{count}}개 미사용",
+      "unused": "미사용",
+      "problem": "문제",
+      "turnOff": "플러그인 끄기",
+      "remove": "{{agent}}에서 제거",
+      "pick": "블록을 눌러 내용을 확인하세요.",
+      "removed": "{{name}}을(를) 제거했습니다",
+      "removeFailed": "제거하지 못했습니다",
+      "confirmTitle": "{{name}}을(를) 제거할까요?",
+      "confirmMessage": "라이브러리에는 남고, 이 에이전트만 불러오지 않게 됩니다. 언제든 다시 배포할 수 있습니다.",
+      "confirm": "제거"
+    }
+  },
+  "authoring": {
+    "newSkill": "새 스킬",
+    "createTitle": "새 스킬",
+    "editTitle": "{{name}} 편집",
+    "edit": "편집",
+    "close": "닫기",
+    "write": "작성",
+    "preview": "미리보기",
+    "name": "이름",
+    "nameHint": "소문자, 숫자, 하이픈만 사용, 최대 64자. 모든 에이전트에서 폴더 이름으로도 쓰입니다.",
+    "description": "설명",
+    "descriptionPlaceholder": "팀 스타일로 SQL 쿼리를 정리합니다. 사용자가 SQL을 정리, 포맷, 검토해 달라고 할 때 사용하세요.",
+    "descriptionHint": "에이전트는 오직 이 설명만 보고 스킬을 고릅니다. 무엇을 하는지, 언제 쓰는지 적으세요.",
+    "instructions": "안내문",
+    "instructionsPlaceholder": "# SQL 포맷\n\n이 스킬이 선택되었을 때 에이전트가 할 일을 단계별로 적습니다.",
+    "sourceWarning": "이 스킬은 업데이트를 받는 출처가 있습니다. 업데이트하면 편집한 내용이 바뀝니다.",
+    "noFindings": "발견된 문제가 없습니다.",
+    "fixErrors": "저장하려면 오류를 수정하세요.",
+    "save": "저장",
+    "create": "스킬 만들기",
+    "saved": "{{name}}을(를) 저장했습니다",
+    "created": "{{name}}을(를) 만들었습니다. 에이전트에서 켜야 사용할 수 있습니다.",
+    "discardPrompt": "변경 사항을 버릴까요?",
+    "keepEditing": "계속 편집",
+    "discard": "버리기",
+    "autoFix": "자동 수정",
+    "autoFixHint": "YAML 따옴표, 보이지 않는 문자, 빠진 이름을 기계적으로 수정합니다",
+    "autoFixApplied": "자동 수정 {{count}}건을 적용했습니다",
+    "autoFixNoChanges": "적용할 수 있는 자동 수정이 없습니다",
+    "fixWithAi": "AI로 수정",
+    "fixingWithAi": "Claude로 수정하는 중...",
+    "fixWithAiHint": "Claude에게 설명과 이름을 다시 쓰거나 개선해 달라고 요청합니다",
+    "aiFixApplied": "AI가 개선한 내용을 적용했습니다",
+    "aiFixFailed": "AI로 수정하지 못했습니다"
+  },
+  "quality": {
+    "panelTitle": "품질 검사",
+    "severity": {
+      "error": "오류",
+      "warning": "경고",
+      "info": "제안"
+    },
+    "codes": {
+      "no_skill_md": "폴더에 SKILL.md가 없습니다.",
+      "unreadable": "SKILL.md를 텍스트로 읽을 수 없거나 2MB보다 큽니다.",
+      "no_frontmatter": "SKILL.md는 이름과 설명이 담긴 --- 블록으로 시작해야 합니다.",
+      "frontmatter_invalid": "--- 블록이 올바른 YAML이 아닙니다: {{reason}}",
+      "name_missing": "이름이 없습니다. Claude Code는 폴더 이름을 대신 쓰지만, Agent Skills 형식을 따르는 에이전트는 이름을 요구합니다.",
+      "name_too_long": "이름이 {{length}}자입니다. 제한은 {{max}}자입니다.",
+      "name_format": "이름에는 소문자, 숫자, 단일 하이픈만 사용하세요. 일부 에이전트는 다른 이름을 거부합니다.",
+      "description_missing": "설명이 없습니다. 에이전트는 설명으로 스킬을 고르므로, 이 스킬은 절대 선택되지 않습니다.",
+      "description_too_long": "설명이 {{length}}자입니다. 제한은 {{max}}자입니다.",
+      "description_short": "설명이 {{length}}자로, 에이전트가 언제 이 스킬을 쓸지 알기에는 너무 짧습니다.",
+      "description_no_when": "스킬이 무엇을 하는지뿐 아니라 언제 쓰는지(\"Use when …\")도 적으세요.",
+      "body_empty": "--- 블록 아래에 안내문이 없습니다.",
+      "body_long": "안내문이 {{lines}}줄입니다. {{max}}줄을 넘으면 세부 내용을 스킬이 링크하는 파일로 옮겨, 필요할 때만 읽히게 하세요.",
+      "broken_link": "안내문이 {{target}}에 링크되어 있지만, 스킬 폴더 안에 없습니다.",
+      "invisible_chars": "SKILL.md에 보이지 않는 문자가 {{count}}개 있으며, 첫 번째는 {{line}}번째 줄입니다. 당신에게는 안 보이지만 에이전트는 그대로 읽을 수 있습니다.",
+      "duplicate_name": "{{other}}와(과) 이름이 같습니다. 둘 다 있는 에이전트는 하나만 보게 됩니다.",
+      "description_overlap": "설명이 {{other}}와(과) {{percent}}% 같습니다. 에이전트가 잘못 고를 수 있습니다.",
+      "secret_like": "{{kind}}처럼 보이는 내용이 있습니다. 여기 있는 내용은 읽힐 때마다 모델로 전송됩니다. 삭제하고 키를 교체하세요.",
+      "instructions_large": "매 세션에 약 {{tokens}} 토큰이 불러와집니다. 자주 쓰지 않는 부분은 스킬로 옮겨, 사용할 때만 불러오게 하세요.",
+      "not_in_index": "MEMORY.md에 언급되지 않아 Claude가 그 존재를 모릅니다.",
+      "memory_large": "{{kb}}KB: 읽는 데 수천 토큰이 듭니다. 나누거나 스킬로 바꾸세요.",
+      "stale_path": "이 컴퓨터에서 찾을 수 없는 파일을 가리킵니다: {{paths}}",
+      "global_candidate": "이 프로젝트가 아니라 당신에 대한 내용입니다. 어디서나 적용된다면 전역 CLAUDE.md로 옮기세요.",
+      "similar_memory": "{{other}}와(과) {{percent}}% 같습니다. 하나만 남기거나, 어디서나 적용된다면 전역 CLAUDE.md로 옮기세요.",
+      "index_too_long": "MEMORY.md가 {{lines}}줄입니다. Claude Code는 처음 {{max}}줄만 불러오므로 나머지는 보이지 않습니다.",
+      "index_broken_link": "MEMORY.md가 가리키는 {{file}}이(가) 사라졌습니다.",
+      "index_missing": "MEMORY.md가 없어서 Claude는 이런 메모리가 있다는 것을 모른 채 매 세션을 시작합니다."
+    }
+  },
+  "memory": {
+    "title": "메모리",
+    "subtitle": "Claude Code가 각 프로젝트에 대해 기억하는 것과, 매 세션에 불러오는 CLAUDE.md 지시 사항입니다.",
+    "loading": "메모리를 읽는 중…",
+    "loadFailed": "Claude Code의 메모리를 읽지 못했습니다",
+    "readFailed": "이 메모리를 읽지 못했습니다",
+    "summary": "요약",
+    "hint": "Claude가 작업하면서 스스로 작성한 메모입니다. 여기서 검토해 잘못되었거나 오래된 것은 지우고, 당신에 대한 내용은 전역 CLAUDE.md로 옮기고, 절차는 스킬로 바꾸세요. 메모리는 백업에 포함되지 않습니다.",
+    "stats": {
+      "global": "전역 CLAUDE.md (토큰)",
+      "projects": "프로젝트",
+      "memories": "메모리",
+      "problems": "문제"
+    },
+    "none": "없음",
+    "search": "메모리 검색",
+    "onlyProblems": "문제 있는 것만",
+    "globalTitle": "전역 지시 사항",
+    "noGlobal": "전역 CLAUDE.md가 없습니다. 메모리를 옮기면 만들어집니다.",
+    "projectsTitle": "프로젝트",
+    "empty": "Claude Code가 아직 저장한 메모리가 없습니다.",
+    "noMatch": "일치하는 메모리가 없습니다.",
+    "folderUnknown": "프로젝트 폴더를 찾을 수 없습니다 ({{slug}})",
+    "count_other": "메모리 {{count}}개",
+    "everySession": "매 세션 {{tokens}}",
+    "whenRead": "읽을 때 {{tokens}}",
+    "kinds": {
+      "user": "당신에 대해",
+      "feedback": "피드백",
+      "project": "프로젝트",
+      "reference": "참고 자료"
+    },
+    "makeSkill": "스킬로 만들기",
+    "moveToGlobal": "전역 CLAUDE.md로 이동",
+    "delete": "삭제",
+    "deleteTitle": "메모리 삭제",
+    "deleteConfirm": "{{project}}에서 \"{{name}}\"을(를) 삭제할까요? Claude가 이를 잊고, MEMORY.md의 해당 줄도 지워집니다. 사본은 앱의 메모리 휴지통 폴더에 보관됩니다.",
+    "moveTitle": "전역 CLAUDE.md로 이동",
+    "moveConfirm": "\"{{name}}\"을(를) 전역 CLAUDE.md에 추가해 모든 프로젝트에서 Claude가 따르게 하고, {{project}}에서는 제거할까요? 이후 매 세션에 불러와집니다.",
+    "deleted": "\"{{name}}\"을(를) 삭제했습니다",
+    "backupAt": "사본이 {{path}}에 있습니다",
+    "deleteFailed": "메모리를 삭제하지 못했습니다",
+    "promoted": "\"{{name}}\"을(를) 전역 CLAUDE.md로 옮겼습니다",
+    "promoteFailed": "메모리를 옮기지 못했습니다",
+    "skillCreated": "스킬을 만들었습니다. 스킬이 이 메모리를 대신한다면 메모리를 삭제하세요."
   }
 }

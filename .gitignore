@@ -32,7 +32,6 @@ dist-ssr
 *.sw?
 
 .claude
-docs
 reference
 CLAUDE.md
 AGENTS.md
