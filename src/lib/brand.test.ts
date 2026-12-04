@@ -62,7 +62,7 @@ const firstLine = (text: string) => text.replace(/^\uFEFF/, "").split(/\r?\n/)[0
 
 describe("credit to the original project", () => {
   it("is the first line of the README", () => {
-    for (const path of ["/README.md", "/README.zh-CN.md"]) {
+    for (const path of ["/README.md"]) {
       const line = firstLine(sources[path]);
       expect(line, path).toContain("Tianliang Zhang");
       expect(line, path).toContain("github.com/xingkongliang/skills-manager");
@@ -71,7 +71,7 @@ describe("credit to the original project", () => {
   });
 
   it("is shown in the About screen", () => {
-    for (const locale of ["en", "zh"]) {
+    for (const locale of ["en"]) {
       const basedOn = JSON.parse(sources[`/src/i18n/${locale}.json`]).settings.basedOn as string;
       expect(basedOn, locale).toContain("skills-manager");
       expect(basedOn, locale).toContain("Tianliang Zhang");
@@ -88,7 +88,7 @@ describe("credit to the original project", () => {
 
 describe("app name", () => {
   it("reads the locale files", () => {
-    expect(Object.keys(visible).length).toBeGreaterThanOrEqual(5);
+    expect(Object.keys(visible).length).toBeGreaterThanOrEqual(2);
   });
 
   it("never shows the old name to users", () => {

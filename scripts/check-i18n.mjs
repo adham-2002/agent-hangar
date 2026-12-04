@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Enforces the locale rules ("i18n" in AGENTS.md). en.json is the source of
-// truth and zh.json must match it key for key. Other locales may lag, since
-// missing keys fall back (zh-TW to zh, the rest to en), but they must not keep
+// truth and locales in REQUIRED_COMPLETE must match it key for key. Others may lag, since
+// missing keys fall back (to en), but they must not keep
 // keys en.json has dropped, and every string must use en's placeholders.
 import fs from 'node:fs';
 import path from 'node:path';
 
 const dir = path.join(process.cwd(), 'src', 'i18n');
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
-const REQUIRED_COMPLETE = new Set(['zh']);
+// English is the only shipped locale. Add a locale here once it must match
+// en.json key for key (Arabic is planned, not started).
+const REQUIRED_COMPLETE = new Set([]);
 
 function flatten(obj, prefix = '', out = new Map()) {
   for (const [key, value] of Object.entries(obj)) {

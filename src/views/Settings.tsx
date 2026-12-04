@@ -372,7 +372,7 @@ export function Settings() {
   useEffect(() => {
     if (!appVersion) return;
     let cancelled = false;
-    loadChangelog(i18n.language)
+    loadChangelog()
       .then((entries) => {
         if (!cancelled) setCurrentRelease(selectWhatsNew(entries, appVersion, null));
       })
@@ -382,7 +382,7 @@ export function Settings() {
     return () => {
       cancelled = true;
     };
-  }, [appVersion, i18n.language, reportLoadError]);
+  }, [appVersion, reportLoadError]);
 
   useEffect(() => {
     api.getSettings("sync_mode").then((v) => { if (v) setSyncMode(v); }).catch(reportLoadError("sync_mode"));
@@ -485,12 +485,6 @@ export function Settings() {
       setCloseAction("close");
       await api.setSettings("close_action", "close");
     }
-  };
-
-  const handleLanguageChange = (lng: string) => {
-    localStorage.setItem("language", lng);
-    i18n.changeLanguage(lng);
-    api.setSettings("language", lng);
   };
 
   const handleTextSizeChange = (size: string) => {
@@ -1576,35 +1570,6 @@ export function Settings() {
                     {opt.label}
                   </button>
                 ))}
-              </div>
-            </div>
-
-            {/* Language */}
-            <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
-              <div className="min-w-0 flex-1">
-                <h3 className="text-[14px] font-semibold text-primary">{t("settings.language")}</h3>
-              </div>
-              {/* More languages than a segmented control holds, so a select. */}
-              <div className="relative">
-                <select
-                  value={i18n.language}
-                  onChange={(e) => handleLanguageChange(e.target.value)}
-                  aria-label={t("settings.language")}
-                  className="app-input h-[34px] cursor-pointer appearance-none bg-background pr-8 dark:[color-scheme:dark]"
-                >
-                  {[
-                    { value: "zh", label: "简体中文" },
-                    { value: "zh-TW", label: "繁體中文" },
-                    { value: "en", label: "English" },
-                    { value: "es", label: "Español" },
-                    { value: "ko", label: "한국어" },
-                  ].map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
               </div>
             </div>
 

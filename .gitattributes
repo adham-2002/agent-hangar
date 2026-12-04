@@ -3,6 +3,4 @@
 # files are dropped instead of conflicting. Needs `merge.ours.driver true`,
 # which the pick command sets.
 README.md merge=ours
-README.zh-CN.md merge=ours
 CHANGELOG.md merge=ours
-CHANGELOG-zh.md merge=ours

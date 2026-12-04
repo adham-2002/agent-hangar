@@ -64,17 +64,21 @@ that adds it. Pick that one first.
 `pick` turns on git's `rerere` for this repository, so a conflict you solved
 once is solved the same way automatically if it comes up again.
 
-`README.md`, `README.zh-CN.md` and both changelogs are marked `merge=ours` in
+`README.md` and `CHANGELOG.md` are marked `merge=ours` in
 `.gitattributes`: upstream's edits to them are dropped instead of
 conflicting, because the fork writes its own.
 
 ## What keeps conflicts small
 
-The rename to Agent Hangar changed only text people see. Internal names stay as
-upstream has them: the `skills-manager` binary and CLI, the `~/.skills-manager`
-data folder, the `com.agentskills.desktop` identifier, Rust module names and
-code comments. That keeps most upstream commits applying cleanly, and it keeps
-existing installs' data. When adding a feature of your own, prefer new files
+The rename to Agent Hangar changed only text people see. Names that are saved on
+disk or shared between devices stay as upstream has them: the `~/.skills-manager`
+data folder, the `com.agentskills.desktop` identifier, backup-repo formats, Rust
+module names and code comments. That keeps most upstream commits applying
+cleanly, and it keeps existing installs' data. The Cargo package, the app binary
+and the CLI are renamed (`agent-hangar`, `agent-hangar-cli`), so a picked commit
+that mentions `skills-manager-cli` needs that name changed. English is the only
+shipped language: take upstream's `en.json` changes, skip the other locales and
+the Chinese README and changelog. When adding a feature of your own, prefer new files
 over large edits to upstream's files for the same reason.
 
 ## Automatic reminder

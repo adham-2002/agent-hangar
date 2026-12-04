@@ -15,8 +15,6 @@
 </p>
 
 <p align="center">
-  <a href="./README.zh-CN.md">中文说明</a>
-  &nbsp;·&nbsp;
   <a href="https://github.com/adham-2002/agent-hangar/releases/latest">Download</a>
 </p>
 

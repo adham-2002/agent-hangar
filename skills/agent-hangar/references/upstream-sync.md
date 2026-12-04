@@ -147,10 +147,8 @@ commit first, and redo.
 
 1. Bump the patch version in `package.json`, `package-lock.json` (two places),
    `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`.
-2. Add a `## [x.y.z] - <date>` entry to both `CHANGELOG.md` and
-   `CHANGELOG-zh.md`. Use only these headings: `### Release Overview` /
-   `### User-facing` / `### Developer & Governance` and `### 发布概览` /
-   `### 用户可见更新` / `### 开发者与治理更新`.
+2. Add a `## [x.y.z] - <date>` entry to `CHANGELOG.md`. Use only these headings: `### Release Overview` /
+   `### User-facing` / `### Developer & Governance`.
 3. Push the branch and open a PR. The body names each picked sha, what was
    merged by hand, and what was skipped. Merge it with `--merge` (not squash),
    so the `cherry picked from` trailers survive.
