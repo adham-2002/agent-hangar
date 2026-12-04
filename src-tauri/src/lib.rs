@@ -1044,6 +1044,7 @@ pub fn run() {
             commands::skills::get_managed_skills,
             commands::skills::get_skills_for_preset,
             commands::skills::get_skill_document,
+            commands::skills::read_skill_file,
             commands::skills::get_source_skill_document,
             commands::skills::get_skill_source_diff,
             commands::skills::delete_managed_skill,

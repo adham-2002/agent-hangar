@@ -68,6 +68,14 @@ export interface SkillDocument {
   central_path: string;
 }
 
+/** One file inside a skill, read for the in-app viewer. */
+export interface SkillFileContent {
+  relative_path: string;
+  content_kind: "text" | "binary" | "too_large";
+  /** Present only when `content_kind === "text"`. */
+  text: string | null;
+}
+
 export interface SourceSkillDocument {
   skill_id: string;
   filename: string;
@@ -255,6 +263,9 @@ export const getSkillsForPreset = (presetId: string) =>
 
 export const getSkillDocument = (skillId: string) =>
   invoke<SkillDocument>("get_skill_document", { skillId });
+
+export const readSkillFile = (skillId: string, relativePath: string) =>
+  invoke<SkillFileContent>("read_skill_file", { skillId, relativePath });
 
 export const getSourceSkillDocument = (skillId: string) =>
   invoke<SourceSkillDocument>("get_source_skill_document", { skillId });

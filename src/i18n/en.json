@@ -342,6 +342,12 @@
       "diff": "Diff",
       "source": "Source"
     },
+    "fileViewer": {
+      "back": "Back to SKILL.md",
+      "notFound": "{{path}} was not found in this skill",
+      "binary": "This file is binary and can't be shown here",
+      "tooLarge": "This file is too large to show here"
+    },
     "sourceDiffUnavailable": "Source content is unavailable right now",
     "sourceDiff": {
       "noChanges": "No changes — the source matches the central library",

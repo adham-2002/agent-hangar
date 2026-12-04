@@ -343,6 +343,12 @@
       "diff": "差異",
       "source": "來源"
     },
+    "fileViewer": {
+      "back": "返回 SKILL.md",
+      "notFound": "此技能中沒有找到 {{path}}",
+      "binary": "這是二進位檔案，無法在此顯示",
+      "tooLarge": "檔案太大，無法在此顯示"
+    },
     "sourceDiffUnavailable": "暫時無法讀取來源版本內容",
     "sourceDiff": {
       "noChanges": "無差異 —— 來源與中央倉庫內容一致",

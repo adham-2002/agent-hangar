@@ -300,6 +300,16 @@ pub struct SkillSourceDiffDto {
     pub truncated: bool,
 }
 
+/// One file of a skill, read for the in-app viewer (relative links in SKILL.md).
+#[derive(Debug, Serialize)]
+pub struct SkillFileContentDto {
+    pub relative_path: String,
+    /// "text" | "binary" | "too_large"
+    pub content_kind: String,
+    /// Present only when `content_kind == "text"`.
+    pub text: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct SkillSourceDiffEntryDto {
     pub relative_path: String,
@@ -539,6 +549,55 @@ fn classify_diff_bytes(bytes: Option<Vec<u8>>) -> (&'static str, Option<String>)
         },
         None => ("binary", None),
     }
+}
+
+/// Reads only a file the content enumeration returned, looked up by exact
+/// `relative_path`. The requested string is never joined onto the directory,
+/// so `../`, absolute paths and symlinks out of the skill (the walk does not
+/// follow them) cannot be reached. Ported from upstream skills-manager.
+fn read_skill_file_in(dir: &Path, relative_path: &str) -> Result<SkillFileContentDto, AppError> {
+    let entry = crate::core::content_hash::list_content_files(dir)
+        .into_iter()
+        .find(|entry| entry.relative_path == relative_path)
+        .ok_or_else(|| AppError::not_found(format!("File not found in skill: {relative_path}")))?;
+    // Judge the size before reading, so a large model or archive in the skill
+    // is not pulled into memory just to be reported as too large.
+    let too_large = std::fs::metadata(&entry.path)
+        .map(|m| m.len() > MAX_DIFF_FILE_BYTES as u64)
+        .unwrap_or(false);
+    let (kind, text) = if too_large {
+        ("too_large", None)
+    } else {
+        // A read failure (permissions, a file removed since the walk) is an
+        // error, not "binary": classify_diff_bytes treats None as binary.
+        let bytes = std::fs::read(&entry.path)
+            .map_err(|e| AppError::io(format!("Failed to read {relative_path}: {e}")))?;
+        classify_diff_bytes(Some(bytes))
+    };
+    Ok(SkillFileContentDto {
+        relative_path: entry.relative_path,
+        content_kind: kind.into(),
+        text,
+    })
+}
+
+/// Reads one file inside a skill's central folder for the in-app viewer.
+/// The folder comes from the skill id, never from the frontend.
+#[tauri::command]
+pub async fn read_skill_file(
+    skill_id: String,
+    relative_path: String,
+    store: State<'_, Arc<SkillStore>>,
+) -> Result<SkillFileContentDto, AppError> {
+    let store = store.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let skill = store
+            .get_skill_by_id(&skill_id)
+            .map_err(AppError::db)?
+            .ok_or_else(|| AppError::not_found("Skill not found"))?;
+        read_skill_file_in(Path::new(&skill.central_path), &relative_path)
+    })
+    .await?
 }
 
 /// The source diff is a preview, so it is bounded however many files differ
@@ -3773,6 +3832,58 @@ mod tests {
     use super::*;
     use std::fs;
     use tempfile::{tempdir, TempDir};
+
+    fn skill_files_fixture() -> (TempDir, PathBuf) {
+        let tmp = tempdir().unwrap();
+        let skill = tmp.path().join("skill");
+        fs::create_dir_all(skill.join("references")).unwrap();
+        fs::write(skill.join("SKILL.md"), "# Demo
+").unwrap();
+        fs::write(skill.join("references/notes.md"), "notes").unwrap();
+        fs::write(skill.join("logo.bin"), [0u8, 1, 2, 3]).unwrap();
+        fs::write(skill.join("big.txt"), "a".repeat(MAX_DIFF_FILE_BYTES + 1)).unwrap();
+        // A sibling outside the skill that a traversal would reach.
+        fs::write(tmp.path().join("secret.txt"), "outside").unwrap();
+        (tmp, skill)
+    }
+
+    #[test]
+    fn read_skill_file_classifies_text_binary_and_too_large() {
+        let (_tmp, skill) = skill_files_fixture();
+
+        let text = read_skill_file_in(&skill, "references/notes.md").unwrap();
+        assert_eq!(text.content_kind, "text");
+        assert_eq!(text.text.as_deref(), Some("notes"));
+
+        let binary = read_skill_file_in(&skill, "logo.bin").unwrap();
+        assert_eq!(binary.content_kind, "binary");
+        assert!(binary.text.is_none());
+
+        let big = read_skill_file_in(&skill, "big.txt").unwrap();
+        assert_eq!(big.content_kind, "too_large");
+        assert!(big.text.is_none());
+    }
+
+    #[test]
+    fn read_skill_file_only_reads_listed_paths() {
+        let (tmp, skill) = skill_files_fixture();
+        let outside = tmp.path().join("secret.txt");
+        let absolute = outside.to_string_lossy().into_owned();
+        for path in [
+            "../secret.txt",
+            "references/../../secret.txt",
+            r"references\..\..\secret.txt",
+            absolute.as_str(),
+            "./SKILL.md",
+            "references",
+            "missing.md",
+        ] {
+            assert!(
+                read_skill_file_in(&skill, path).is_err(),
+                "{path} must not be readable"
+            );
+        }
+    }
 
     struct TestRepo {
         _lock: std::sync::MutexGuard<'static, ()>,

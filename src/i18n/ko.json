@@ -336,6 +336,12 @@
       "diff": "차이",
       "source": "출처"
     },
+    "fileViewer": {
+      "back": "SKILL.md로 돌아가기",
+      "notFound": "이 스킬에서 {{path}}을(를) 찾지 못했습니다",
+      "binary": "바이너리 파일이라 여기에 표시할 수 없습니다",
+      "tooLarge": "파일이 너무 커서 여기에 표시할 수 없습니다"
+    },
     "sourceDiffUnavailable": "지금은 출처 내용을 불러오지 못합니다",
     "sourceDiff": {
       "noChanges": "변경 없음. 출처와 중앙 라이브러리가 같습니다",

@@ -385,6 +385,12 @@
         "too_large": "El archivo cambió pero es demasiado grande para vista previa"
       }
     },
+    "fileViewer": {
+      "back": "Volver a SKILL.md",
+      "notFound": "No se encontró {{path}} en esta skill",
+      "binary": "Este archivo es binario y no se puede mostrar aquí",
+      "tooLarge": "Este archivo es demasiado grande para mostrarlo aquí"
+    },
     "sourceDiffUnavailable": "El contenido de origen no está disponible en este momento",
     "sourceFilter": {
       "all": "Todos los orígenes",
