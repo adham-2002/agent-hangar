@@ -84,7 +84,7 @@ fn classify_mute(
 }
 
 fn classify_event_paths(event_paths: &[PathBuf]) -> MuteVerdict {
-    let state = mute_state().lock().unwrap();
+    let state = mute_state().lock().unwrap_or_else(|e| e.into_inner());
     classify_mute(now_ms(), state.deadline_ms, &state.roots, event_paths)
 }
 
@@ -135,7 +135,7 @@ fn decide_emit(relevant: bool, mute: MuteVerdict, debounced: bool) -> EmitAction
 /// CLI), since nothing reads the state.
 pub fn mute_self_writes(target: &Path) {
     let now = now_ms();
-    let mut state = mute_state().lock().unwrap();
+    let mut state = mute_state().lock().unwrap_or_else(|e| e.into_inner());
     if !muted_at(now, state.deadline_ms) {
         state.roots.clear();
     }
@@ -148,7 +148,7 @@ pub fn mute_self_writes(target: &Path) {
 }
 
 fn self_write_muted() -> bool {
-    muted_at(now_ms(), mute_state().lock().unwrap().deadline_ms)
+    muted_at(now_ms(), mute_state().lock().unwrap_or_else(|e| e.into_inner()).deadline_ms)
 }
 
 fn collect_watch_paths(store: &SkillStore) -> Vec<PathBuf> {

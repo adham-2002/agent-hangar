@@ -27,7 +27,7 @@ impl InstallCancelRegistry {
 
     /// Signal cancellation for the given operation.
     pub fn cancel(&self, key: &str) -> bool {
-        if let Some(token) = self.tokens.lock().unwrap().get(key) {
+        if let Some(token) = self.tokens.lock().unwrap_or_else(|e| e.into_inner()).get(key) {
             token.store(true, Ordering::SeqCst);
             true
         } else {
@@ -37,7 +37,7 @@ impl InstallCancelRegistry {
 
     /// Remove a completed/cancelled operation from the registry.
     pub fn remove(&self, key: &str) {
-        self.tokens.lock().unwrap().remove(key);
+        self.tokens.lock().unwrap_or_else(|e| e.into_inner()).remove(key);
     }
 }
 

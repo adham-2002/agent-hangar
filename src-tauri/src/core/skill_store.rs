@@ -2,7 +2,7 @@ use anyhow::Result;
 use rusqlite::{params, Connection};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use super::audit_log::{AuditDraft, AuditEntry, MAX_ENTRIES as AUDIT_MAX_ENTRIES};
 use super::crypto;
@@ -133,10 +133,23 @@ impl SkillStore {
         })
     }
 
+    /// Locks the database connection, recovering it if an earlier holder
+    /// panicked. A panic while the lock was held "poisons" the mutex; with a
+    /// plain `.unwrap()` every later call would panic too and the app would be
+    /// stuck until restart. The connection itself is still usable (an open
+    /// rusqlite `Transaction` rolls back when it is dropped during unwinding),
+    /// so we take the guard back instead of propagating the poison.
+    fn lock_conn(&self) -> MutexGuard<'_, Connection> {
+        self.conn.lock().unwrap_or_else(|poisoned| {
+            log::warn!("skill store mutex was poisoned by an earlier panic; recovering");
+            poisoned.into_inner()
+        })
+    }
+
     // ── Skills CRUD ──
 
     pub fn insert_skill(&self, skill: &SkillRecord) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT INTO skills (
                 id, name, description, source_type, source_ref, source_ref_resolved, source_subpath,
@@ -170,7 +183,7 @@ impl SkillStore {
     }
 
     pub fn upsert_skill(&self, skill: &SkillRecord) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT INTO skills (
                 id, name, description, source_type, source_ref, source_ref_resolved, source_subpath,
@@ -222,7 +235,7 @@ impl SkillStore {
     }
 
     pub fn get_all_skills(&self) -> Result<Vec<SkillRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, description, source_type, source_ref, source_ref_resolved, source_subpath,
                     source_branch, source_revision, remote_revision, central_path, content_hash, enabled,
@@ -234,7 +247,7 @@ impl SkillStore {
     }
 
     pub fn get_skill_by_id(&self, id: &str) -> Result<Option<SkillRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, description, source_type, source_ref, source_ref_resolved, source_subpath,
                     source_branch, source_revision, remote_revision, central_path, content_hash, enabled,
@@ -246,7 +259,7 @@ impl SkillStore {
     }
 
     pub fn get_skill_by_central_path(&self, central_path: &str) -> Result<Option<SkillRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, description, source_type, source_ref, source_ref_resolved, source_subpath,
                     source_branch, source_revision, remote_revision, central_path, content_hash, enabled,
@@ -262,7 +275,7 @@ impl SkillStore {
         source_type: &str,
         source_ref: &str,
     ) -> Result<Option<SkillRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, description, source_type, source_ref, source_ref_resolved, source_subpath,
                     source_branch, source_revision, remote_revision, central_path, content_hash, enabled,
@@ -282,7 +295,7 @@ impl SkillStore {
         source_branch: Option<&str>,
         source_revision: Option<&str>,
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "UPDATE skills
@@ -303,7 +316,7 @@ impl SkillStore {
     /// Record a newer revision for content that did not change. `updated_at` is
     /// left alone: nothing in the library was touched.
     pub fn update_skill_source_revision(&self, id: &str, source_revision: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "UPDATE skills SET source_revision = ?1 WHERE id = ?2",
             params![source_revision, id],
@@ -318,7 +331,7 @@ impl SkillStore {
         update_status: &str,
         last_check_error: Option<&str>,
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "UPDATE skills
@@ -330,7 +343,7 @@ impl SkillStore {
     }
 
     pub fn update_skill_update_status(&self, id: &str, update_status: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "UPDATE skills SET update_status = ?1 WHERE id = ?2",
             params![update_status, id],
@@ -339,7 +352,7 @@ impl SkillStore {
     }
 
     pub fn update_skill_enabled(&self, id: &str, enabled: bool) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "UPDATE skills SET enabled = ?1, updated_at = ?2 WHERE id = ?3",
@@ -359,7 +372,7 @@ impl SkillStore {
         content_hash: Option<&str>,
         update_status: &str,
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "UPDATE skills
@@ -381,7 +394,7 @@ impl SkillStore {
     }
 
     pub fn update_skill_source_ref(&self, id: &str, source_ref: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "UPDATE skills SET source_ref = ?1 WHERE id = ?2",
             params![source_ref, id],
@@ -405,7 +418,7 @@ impl SkillStore {
         content_hash: Option<&str>,
         update_status: &str,
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "UPDATE skills
@@ -439,7 +452,7 @@ impl SkillStore {
     /// with the UNIQUE constraint mid-loop — e.g. skill A moving onto the
     /// path skill B is about to vacate.
     pub fn park_central_paths_for_reindex(&self) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "UPDATE skills SET central_path = 'sm-reindex-parked://' || id",
             [],
@@ -451,7 +464,7 @@ impl SkillStore {
     pub fn get_content_stamps(
         &self,
     ) -> Result<std::collections::HashMap<String, (String, String)>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt =
             conn.prepare("SELECT skill_id, stamp, content_hash FROM skill_content_stamps")?;
         let rows = stmt.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
@@ -459,7 +472,7 @@ impl SkillStore {
     }
 
     pub fn set_content_stamp(&self, skill_id: &str, stamp: &str, content_hash: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT OR REPLACE INTO skill_content_stamps (skill_id, stamp, content_hash)
              VALUES (?1, ?2, ?3)",
@@ -469,7 +482,7 @@ impl SkillStore {
     }
 
     pub fn delete_skill(&self, id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute("DELETE FROM skills WHERE id = ?1", params![id])?;
         Ok(())
     }
@@ -477,7 +490,7 @@ impl SkillStore {
     // ── Targets ──
 
     pub fn insert_target(&self, target: &SkillTargetRecord) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT OR REPLACE INTO skill_targets (id, skill_id, tool, target_path, mode, status, synced_at, last_error, source_hash)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
@@ -497,7 +510,7 @@ impl SkillStore {
     }
 
     pub fn get_targets_for_skill(&self, skill_id: &str) -> Result<Vec<SkillTargetRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, skill_id, tool, target_path, mode, status, synced_at, last_error, source_hash FROM skill_targets WHERE skill_id = ?1",
         )?;
@@ -518,7 +531,7 @@ impl SkillStore {
     }
 
     pub fn get_all_targets(&self) -> Result<Vec<SkillTargetRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, skill_id, tool, target_path, mode, status, synced_at, last_error, source_hash FROM skill_targets",
         )?;
@@ -539,7 +552,7 @@ impl SkillStore {
     }
 
     pub fn delete_target(&self, skill_id: &str, tool: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "DELETE FROM skill_targets WHERE skill_id = ?1 AND tool = ?2",
             params![skill_id, tool],
@@ -550,13 +563,13 @@ impl SkillStore {
     // ── Discovered Skills ──
 
     pub fn clear_discovered(&self) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute("DELETE FROM discovered_skills", [])?;
         Ok(())
     }
 
     pub fn insert_discovered(&self, rec: &DiscoveredSkillRecord) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT INTO discovered_skills (id, tool, found_path, name_guess, fingerprint, found_at, imported_skill_id)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -574,7 +587,7 @@ impl SkillStore {
     }
 
     pub fn get_all_discovered(&self) -> Result<Vec<DiscoveredSkillRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, tool, found_path, name_guess, fingerprint, found_at, imported_skill_id FROM discovered_skills",
         )?;
@@ -595,7 +608,7 @@ impl SkillStore {
     // ── Cache ──
 
     pub fn get_cache(&self, key: &str, ttl_secs: i64) -> Result<Option<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp();
         let mut stmt = conn
             .prepare("SELECT data FROM skillssh_cache WHERE cache_key = ?1 AND fetched_at > ?2")?;
@@ -605,7 +618,7 @@ impl SkillStore {
     }
 
     pub fn set_cache(&self, key: &str, data: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp();
         conn.execute(
             "INSERT OR REPLACE INTO skillssh_cache (cache_key, data, fetched_at) VALUES (?1, ?2, ?3)",
@@ -619,7 +632,7 @@ impl SkillStore {
     // an input to merge decisions.
 
     pub fn replace_pending_conflicts(&self, rows: &[PendingConflictRow]) -> Result<()> {
-        let mut conn = self.conn.lock().unwrap();
+        let mut conn = self.lock_conn();
         let tx = conn.transaction()?;
         tx.execute("DELETE FROM pending_conflicts", [])?;
         for row in rows {
@@ -635,7 +648,7 @@ impl SkillStore {
     }
 
     pub fn list_pending_conflicts(&self) -> Result<Vec<PendingConflictRow>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT skill_id, theirs_commit, theirs_path, detected_at
              FROM pending_conflicts ORDER BY detected_at DESC, skill_id",
@@ -666,7 +679,7 @@ impl SkillStore {
         // Read the raw stored value while holding the lock, then release it
         // before any write-back so we don't re-enter the mutex.
         let raw = {
-            let conn = self.conn.lock().unwrap();
+            let conn = self.lock_conn();
             let mut stmt = conn.prepare("SELECT value FROM settings WHERE key = ?1")?;
             let mut rows = stmt.query_map(params![key], |row| row.get::<_, String>(0))?;
             rows.next().and_then(|r| r.ok())
@@ -684,7 +697,7 @@ impl SkillStore {
             } else {
                 // Backward compat: old plaintext value — upgrade it silently.
                 let encrypted = crypto::encrypt(&self.secret_key, &value)?;
-                let conn = self.conn.lock().unwrap();
+                let conn = self.lock_conn();
                 conn.execute(
                     "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
                     params![key, encrypted],
@@ -702,7 +715,7 @@ impl SkillStore {
         } else {
             value.to_string()
         };
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
             params![key, stored],
@@ -714,7 +727,7 @@ impl SkillStore {
         if old_key == new_key {
             return Ok(());
         }
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
 
         // scenario_skill_tools has a composite PK (scenario_id, skill_id, tool). If both old/new
         // rows exist for the same skill in the same scenario, keep the new-key row.
@@ -760,7 +773,7 @@ impl SkillStore {
     }
 
     pub fn has_tool_key_references(&self, key: &str) -> Result<bool> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT EXISTS(SELECT 1 FROM skill_targets WHERE tool = ?1)
              OR EXISTS(SELECT 1 FROM discovered_skills WHERE tool = ?1)
@@ -773,7 +786,7 @@ impl SkillStore {
     // ── Scenarios ──
 
     pub fn insert_scenario(&self, scenario: &ScenarioRecord) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT INTO scenarios (id, name, description, icon, sort_order, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -791,7 +804,7 @@ impl SkillStore {
     }
 
     pub fn get_all_scenarios(&self) -> Result<Vec<ScenarioRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, description, icon, sort_order, created_at, updated_at FROM scenarios ORDER BY sort_order, created_at",
         )?;
@@ -816,7 +829,7 @@ impl SkillStore {
         description: Option<&str>,
         icon: Option<&str>,
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "UPDATE scenarios SET name = ?1, description = ?2, icon = ?3, updated_at = ?4 WHERE id = ?5",
@@ -826,13 +839,13 @@ impl SkillStore {
     }
 
     pub fn delete_scenario(&self, id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute("DELETE FROM scenarios WHERE id = ?1", params![id])?;
         Ok(())
     }
 
     pub fn reorder_scenarios(&self, ids: &[String]) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let tx = conn.unchecked_transaction()?;
         for (i, id) in ids.iter().enumerate() {
             tx.execute(
@@ -845,7 +858,7 @@ impl SkillStore {
     }
 
     pub fn reorder_projects(&self, ids: &[String]) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let tx = conn.unchecked_transaction()?;
         for (i, id) in ids.iter().enumerate() {
             tx.execute(
@@ -860,7 +873,7 @@ impl SkillStore {
     // ── Scenario-Skill mapping ──
 
     pub fn add_skill_to_scenario(&self, scenario_id: &str, skill_id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "INSERT OR IGNORE INTO scenario_skills (scenario_id, skill_id, added_at) VALUES (?1, ?2, ?3)",
@@ -870,7 +883,7 @@ impl SkillStore {
     }
 
     pub fn remove_skill_from_scenario(&self, scenario_id: &str, skill_id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "DELETE FROM scenario_skills WHERE scenario_id = ?1 AND skill_id = ?2",
             params![scenario_id, skill_id],
@@ -879,7 +892,7 @@ impl SkillStore {
     }
 
     pub fn reorder_scenario_skills(&self, scenario_id: &str, skill_ids: &[String]) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let tx = conn.unchecked_transaction()?;
         for (i, skill_id) in skill_ids.iter().enumerate() {
             tx.execute(
@@ -892,7 +905,7 @@ impl SkillStore {
     }
 
     pub fn get_skill_ids_for_scenario(&self, scenario_id: &str) -> Result<Vec<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT skill_id FROM scenario_skills WHERE scenario_id = ?1 ORDER BY sort_order, added_at",
         )?;
@@ -901,7 +914,7 @@ impl SkillStore {
     }
 
     pub fn get_skills_for_scenario(&self, scenario_id: &str) -> Result<Vec<SkillRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT s.id, s.name, s.description, s.source_type, s.source_ref, s.source_ref_resolved, s.source_subpath,
                     s.source_branch, s.source_revision, s.remote_revision, s.central_path, s.content_hash, s.enabled,
@@ -916,7 +929,7 @@ impl SkillStore {
     }
 
     pub fn count_skills_for_scenario(&self, scenario_id: &str) -> Result<i64> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let count: i64 = conn.query_row(
             "SELECT COUNT(*) FROM scenario_skills WHERE scenario_id = ?1",
             params![scenario_id],
@@ -926,7 +939,7 @@ impl SkillStore {
     }
 
     pub fn get_scenarios_for_skill(&self, skill_id: &str) -> Result<Vec<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt =
             conn.prepare("SELECT scenario_id FROM scenario_skills WHERE skill_id = ?1")?;
         let rows = stmt.query_map(params![skill_id], |row| row.get::<_, String>(0))?;
@@ -943,7 +956,7 @@ impl SkillStore {
             return Ok(());
         }
 
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut existing_stmt = conn.prepare(
             "SELECT tool
              FROM scenario_skill_tools
@@ -987,7 +1000,7 @@ impl SkillStore {
         tool: &str,
         enabled: bool,
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "INSERT INTO scenario_skill_tools (scenario_id, skill_id, tool, enabled, updated_at)
@@ -1003,7 +1016,7 @@ impl SkillStore {
         &self,
         scenarios: &[super::sync_metadata::ScenarioMetaFile],
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let tx = conn.unchecked_transaction()?;
         let metadata_ids: std::collections::HashSet<&str> =
             scenarios.iter().map(|s| s.scenario_id.as_str()).collect();
@@ -1047,7 +1060,7 @@ impl SkillStore {
         &self,
         memberships: &[super::sync_metadata::ScenarioSkillMetaFile],
     ) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let tx = conn.unchecked_transaction()?;
         tx.execute("DELETE FROM scenario_skill_tools", [])?;
         tx.execute("DELETE FROM scenario_skills", [])?;
@@ -1112,7 +1125,7 @@ impl SkillStore {
         scenario_id: &str,
         skill_id: &str,
     ) -> Result<Vec<ScenarioSkillToolToggleRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT scenario_id, skill_id, tool, enabled, updated_at
              FROM scenario_skill_tools
@@ -1136,7 +1149,7 @@ impl SkillStore {
         scenario_id: &str,
         skill_id: &str,
     ) -> Result<Vec<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT tool
              FROM scenario_skill_tools
@@ -1151,7 +1164,7 @@ impl SkillStore {
     // ── Active Scenario ──
 
     pub fn get_active_scenario_id(&self) -> Result<Option<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt =
             conn.prepare("SELECT scenario_id FROM active_scenario WHERE key = 'current'")?;
         let mut rows = stmt.query_map([], |row| row.get::<_, Option<String>>(0))?;
@@ -1159,13 +1172,13 @@ impl SkillStore {
     }
 
     pub fn clear_active_scenario(&self) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute("DELETE FROM active_scenario WHERE key = 'current'", [])?;
         Ok(())
     }
 
     pub fn set_active_scenario(&self, scenario_id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT OR REPLACE INTO active_scenario (key, scenario_id) VALUES ('current', ?1)",
             params![scenario_id],
@@ -1176,7 +1189,7 @@ impl SkillStore {
     // ── Projects ──
 
     pub fn insert_project(&self, project: &ProjectRecord) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "INSERT INTO projects (
                 id, name, path, workspace_type, linked_agent_key, linked_agent_name, disabled_path,
@@ -1200,7 +1213,7 @@ impl SkillStore {
     }
 
     pub fn get_all_projects(&self) -> Result<Vec<ProjectRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, path, workspace_type, linked_agent_key, linked_agent_name, disabled_path,
                     sort_order, created_at, updated_at
@@ -1225,7 +1238,7 @@ impl SkillStore {
     }
 
     pub fn get_project_by_id(&self, id: &str) -> Result<Option<ProjectRecord>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare(
             "SELECT id, name, path, workspace_type, linked_agent_key, linked_agent_name, disabled_path,
                     sort_order, created_at, updated_at
@@ -1250,7 +1263,7 @@ impl SkillStore {
     }
 
     pub fn delete_project(&self, id: &str) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute("DELETE FROM projects WHERE id = ?1", params![id])?;
         Ok(())
     }
@@ -1258,14 +1271,14 @@ impl SkillStore {
     // ── Skill Tags ──
 
     pub fn get_all_tags(&self) -> Result<Vec<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare("SELECT DISTINCT tag FROM skill_tags ORDER BY tag")?;
         let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
         Ok(rows.filter_map(|r| r.ok()).collect())
     }
 
     pub fn set_tags_for_skill(&self, skill_id: &str, tags: &[String]) -> Result<()> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         conn.execute(
             "DELETE FROM skill_tags WHERE skill_id = ?1",
             params![skill_id],
@@ -1283,7 +1296,7 @@ impl SkillStore {
     }
 
     pub fn get_tags_map(&self) -> Result<std::collections::HashMap<String, Vec<String>>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let mut stmt = conn.prepare("SELECT skill_id, tag FROM skill_tags ORDER BY tag")?;
         let rows = stmt.query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
@@ -1301,7 +1314,7 @@ impl SkillStore {
     /// If a skill already has `new`, the rows are merged (no duplicate) thanks
     /// to `UPDATE OR IGNORE` followed by removing any leftover old rows.
     pub fn rename_tag(&self, old: &str, new: &str) -> Result<Vec<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let affected: Vec<String> = {
             let mut stmt =
                 conn.prepare("SELECT DISTINCT skill_id FROM skill_tags WHERE tag = ?1")?;
@@ -1328,7 +1341,7 @@ impl SkillStore {
     /// Globally remove a tag from every skill that carries it. Returns the ids
     /// of the affected skills so the caller can refresh their metadata.
     pub fn delete_tag(&self, name: &str) -> Result<Vec<String>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let affected: Vec<String> = {
             let mut stmt =
                 conn.prepare("SELECT DISTINCT skill_id FROM skill_tags WHERE tag = ?1")?;
@@ -1350,10 +1363,7 @@ impl SkillStore {
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
 
-        let conn = match self.conn.lock() {
-            Ok(c) => c,
-            Err(_) => return,
-        };
+        let conn = self.lock_conn();
         let insert = conn.execute(
             "INSERT INTO audit_log (ts, action, skill_id, skill_name, tool, success, detail)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -1382,7 +1392,7 @@ impl SkillStore {
     /// Read the most recent audit entries (newest first). When `limit` is
     /// `None`, returns everything.
     pub fn list_audit(&self, limit: Option<i64>) -> Result<Vec<AuditEntry>> {
-        let conn = self.conn.lock().unwrap();
+        let conn = self.lock_conn();
         let sql = if limit.is_some() {
             "SELECT id, ts, action, skill_id, skill_name, tool, success, detail
              FROM audit_log ORDER BY id DESC LIMIT ?1"
@@ -1709,5 +1719,32 @@ mod tag_tests {
         let map = store.get_tags_map().unwrap();
         assert_eq!(map.get("a").unwrap(), &vec!["keep".to_string()]);
         assert!(map.get("b").is_none());
+    }
+}
+
+#[cfg(test)]
+mod lock_poison_tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn store_keeps_working_after_a_panic_while_the_lock_was_held() {
+        let tmp = tempdir().unwrap();
+        let store = SkillStore::new(&tmp.path().join("test.db")).unwrap();
+
+        // Panic while holding the connection lock, which poisons the mutex.
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = store.lock_conn();
+            panic!("simulated panic while holding the store lock");
+        }));
+        assert!(result.is_err());
+        assert!(store.conn.is_poisoned());
+
+        // The next calls must return results instead of panicking.
+        let skills = store.get_all_skills().expect("read after poison");
+        assert!(skills.is_empty());
+        assert!(store.get_skill_by_id("missing").unwrap().is_none());
+        store.log_audit(AuditDraft::new("install").skill("id1", "after-poison").ok());
+        assert_eq!(store.list_audit(None).unwrap().len(), 1);
     }
 }
