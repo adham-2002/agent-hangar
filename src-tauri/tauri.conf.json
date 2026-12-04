@@ -32,7 +32,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERBRUYwMTBDOEQ3MDdEODAKUldTQWZYQ05EQUh2Mm0wNDZtNm5VYWJpbjRaZVJQRUhrQ2tkOXc3MHBWZ2VaREo0OVd3WEU3d0oK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMyQ0U1NjMzMTI5OUJDQ0EKUldUS3ZKa1NNMWJPd3F0eEZncTU4bUxzQzl1L0RPb1REaTdueWRVbk1XZXRlZU16bStqL2lCS0QK",
       "endpoints": [
         "https://github.com/adham-2002/agent-hangar/releases/latest/download/latest.json"
       ]
