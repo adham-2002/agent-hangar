@@ -29,7 +29,7 @@ mod command_environment_tests {
 if [ "$EXPECT_LIBRARY_PATH" = absent ]; then
     [ "${LD_LIBRARY_PATH+x}" != x ] || { echo 'LD_LIBRARY_PATH unexpectedly inherited' >&2; exit 1; }
 else
-    [ "$LD_LIBRARY_PATH" = '/nonexistent/skills-manager-test:custom path' ] || exit 2
+    [ "$LD_LIBRARY_PATH" = '/nonexistent/agent-hangar-test:custom path' ] || exit 2
 fi
 [ "$HTTPS_PROXY" = 'http://proxy.invalid:8080' ] || exit 3
 [ "$GIT_ASKPASS" = '/sentinel/askpass' ] || exit 4
@@ -60,7 +60,7 @@ fi
                         .1,
                     "--nocapture",
                 ])
-                .env("SKILLS_MANAGER_GIT_ENV_PROBE", "1")
+                .env("AGENT_HANGAR_GIT_ENV_PROBE", "1")
                 .env("PATH", &path)
                 .env("EXPECTED_PATH", &path)
                 .env("HTTPS_PROXY", "http://proxy.invalid:8080")
@@ -81,7 +81,7 @@ fi
                 ("APPIMAGE", appimage),
                 (
                     "LD_LIBRARY_PATH",
-                    library_path.then_some("/nonexistent/skills-manager-test:custom path"),
+                    library_path.then_some("/nonexistent/agent-hangar-test:custom path"),
                 ),
             ] {
                 match value {
@@ -105,7 +105,7 @@ fi
 
     #[test]
     fn git_environment_probe() {
-        if std::env::var_os("SKILLS_MANAGER_GIT_ENV_PROBE").is_none() {
+        if std::env::var_os("AGENT_HANGAR_GIT_ENV_PROBE").is_none() {
             return;
         }
         let parent_library_path = std::env::var_os("LD_LIBRARY_PATH");

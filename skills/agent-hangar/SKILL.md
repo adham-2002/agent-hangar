@@ -1,6 +1,6 @@
 ---
 name: agent-hangar
-description: Manage the user's shared agent-skill library and Claude Code plugins via skills-manager-cli — install, update, remove, deploy or undeploy skills per agent or into a project's own agent directories, manage presets, organize tags, search, adopt existing skills, and install, update, remove or turn on/off Claude Code plugins and their marketplaces. Use this whenever the user wants to turn work done in the session into a new skill, wants Claude Code, Codex, Cursor, or another agent to gain or lose a skill (globally or in one repo), wants to organize the central library, or asks what is installed or deployed. Also use it when the user mentions Agent Hangar, or, inside the Agent Hangar source repo, asks to check skills-manager (the original project) for features or fixes to add. Prefer this over direct agent-folder installs because Agent Hangar preserves source metadata, preset membership, updates, and cross-agent deployment state.
+description: Manage the user's shared agent-skill library and Claude Code plugins via agent-hangar-cli — install, update, remove, deploy or undeploy skills per agent or into a project's own agent directories, manage presets, organize tags, search, adopt existing skills, and install, update, remove or turn on/off Claude Code plugins and their marketplaces. Use this whenever the user wants to turn work done in the session into a new skill, wants Claude Code, Codex, Cursor, or another agent to gain or lose a skill (globally or in one repo), wants to organize the central library, or asks what is installed or deployed. Also use it when the user mentions Agent Hangar, or, inside the Agent Hangar source repo, asks to check skills-manager (the original project) for features or fixes to add. Prefer this over direct agent-folder installs because Agent Hangar preserves source metadata, preset membership, updates, and cross-agent deployment state.
 ---
 
 ## Before doing anything
@@ -10,13 +10,13 @@ description: Manage the user's shared agent-skill library and Claude Code plugin
 
    ```bash
    D="$HOME/.skills-manager/bin"
-   B="$D/skills-manager-cli"; [ -e "$B" ] || B="$B.exe"   # .exe on Windows
+   B="$D/agent-hangar-cli"; [ -e "$B" ] || B="$B.exe"   # .exe on Windows
    if [ -s "$D/.version" ] && [ -x "$B" ]; then
      echo "$B"
    elif [ -s "$D/.version" ] || [ -e "$B" ]; then
      echo BRIDGE_BROKEN
    else
-     P="$(command -v skills-manager-cli 2>/dev/null || true)"
+     P="$(command -v agent-hangar-cli 2>/dev/null || true)"
      [ -x "$P" ] && echo "$P"
    fi
    ```

@@ -14,8 +14,8 @@ const KEYRING_SERVICE: &str = "skills-manager-git-backup";
 
 /// Environment variable names consumed by the askpass script. The script
 /// itself contains no secrets — it just echoes these back to git.
-const ENV_USERNAME: &str = "SKILLS_MANAGER_ASKPASS_USERNAME";
-const ENV_PASSWORD: &str = "SKILLS_MANAGER_ASKPASS_PASSWORD";
+const ENV_USERNAME: &str = "AGENT_HANGAR_ASKPASS_USERNAME";
+const ENV_PASSWORD: &str = "AGENT_HANGAR_ASKPASS_PASSWORD";
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RemoteCredential {
@@ -200,10 +200,10 @@ pub fn install_git2_credentials(callbacks: &mut git2::RemoteCallbacks<'_>, url: 
 /// scripts through its bundled sh, so a single POSIX script covers all
 /// platforms.
 const ASKPASS_SCRIPT: &str = "#!/bin/sh\n\
-# Managed by Skills Manager. Supplies git credentials from the environment.\n\
+# Managed by Agent Hangar. Supplies git credentials from the environment.\n\
 case \"$1\" in\n\
-  *[Uu]sername*) printf '%s\\n' \"${SKILLS_MANAGER_ASKPASS_USERNAME}\" ;;\n\
-  *) printf '%s\\n' \"${SKILLS_MANAGER_ASKPASS_PASSWORD}\" ;;\n\
+  *[Uu]sername*) printf '%s\\n' \"${AGENT_HANGAR_ASKPASS_USERNAME}\" ;;\n\
+  *) printf '%s\\n' \"${AGENT_HANGAR_ASKPASS_PASSWORD}\" ;;\n\
 esac\n";
 
 fn askpass_script_path() -> PathBuf {
@@ -290,7 +290,7 @@ mod tests {
     fn libgit2_is_given_a_credentials_callback() {
         let dir = tempfile::tempdir().unwrap();
         let repo = git2::Repository::init_bare(dir.path()).unwrap();
-        let url = "https://gitlab.com/skills-manager-no-such-owner/nope.git";
+        let url = "https://gitlab.com/agent-hangar-no-such-owner/nope.git";
         let mut remote = repo.remote_anonymous(url).unwrap();
         let mut callbacks = git2::RemoteCallbacks::new();
         install_git2_credentials(&mut callbacks, url);

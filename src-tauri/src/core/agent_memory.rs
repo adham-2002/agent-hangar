@@ -169,7 +169,7 @@ fn find_slug_path(dir: &Path, rest: &str, budget: &mut usize, depth: usize) -> O
             matches.push((entry.path(), name_slug.len()));
         }
     }
-    // Prefer the longest folder name: `skills-manager` before `skills`.
+    // Prefer the longest folder name: `agent-hangar` before `agent`.
     matches.sort_by_key(|m| std::cmp::Reverse(m.1));
     for (path, len) in matches {
         if len == rest.len() {
@@ -758,7 +758,7 @@ mod tests {
 
     #[test]
     fn slugs_match_claude_code_folder_names() {
-        assert_eq!(project_slug(r"E:\MyGitHub2025\skills-manager"), "E--MyGitHub2025-skills-manager");
+        assert_eq!(project_slug(r"E:\MyGitHub2025\agent-hangar"), "E--MyGitHub2025-agent-hangar");
         assert_eq!(project_slug("/home/me/work.app"), "-home-me-work-app");
         assert_eq!(trim_separators(r"C:\work\"), r"C:\work");
         assert_eq!(trim_separators(r"C:\"), r"C:\");
@@ -839,11 +839,11 @@ mod tests {
     #[test]
     fn a_slug_is_followed_down_the_folders_it_was_made_from() {
         let root = tempdir().unwrap();
-        fs::create_dir_all(root.path().join("my work/skills-manager")).unwrap();
+        fs::create_dir_all(root.path().join("my work/agent-hangar")).unwrap();
         fs::create_dir_all(root.path().join("my work/skills")).unwrap();
         let mut budget = 100;
-        let found = find_slug_path(root.path(), "my-work-skills-manager", &mut budget, 0).unwrap();
-        assert_eq!(found, root.path().join("my work").join("skills-manager"));
+        let found = find_slug_path(root.path(), "my-work-agent-hangar", &mut budget, 0).unwrap();
+        assert_eq!(found, root.path().join("my work").join("agent-hangar"));
         let mut budget = 100;
         assert!(find_slug_path(root.path(), "my-work-gone", &mut budget, 0).is_none());
     }
@@ -871,7 +871,7 @@ mod tests {
         assert_eq!(secret_kind("key AKIAABCDEFGHIJ012345"), Some("AWS access key"));
         assert_eq!(secret_kind("sk-ant-api03-abcdefghij0123456789xyz"), Some("Anthropic API key"));
         assert_eq!(secret_kind("-----BEGIN RSA PRIVATE KEY-----"), Some("private key"));
-        assert_eq!(secret_kind("use skills-manager-cli and sk-learn"), None);
+        assert_eq!(secret_kind("use agent-hangar-cli and sk-learn"), None);
         let finding = secret_finding("ghp_abcdefghijklmnopqrstuvwxyz0123456789").unwrap();
         assert!(!finding.message.contains("ghp_"));
     }

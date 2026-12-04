@@ -36,7 +36,7 @@
 **Maintain**
 - **Backup & multi-device sync** to a private GitHub repository or any Git remote, with skill-aware merges.
 - **Update tracking** for Git-based skills and plugins.
-- **CLI** — `skills-manager-cli` drives the same library from a terminal, so your agents can install and deploy skills themselves without writing behind the app's back.
+- **CLI** — `agent-hangar-cli` drives the same library from a terminal, so your agents can install and deploy skills themselves without writing behind the app's back.
 
 ## Install
 

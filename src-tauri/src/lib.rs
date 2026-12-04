@@ -23,7 +23,7 @@ static TRAY_PRESET_APPLY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// tray menu can render a disabled "Checking for updates..." label.
 static TRAY_CHECK_UPDATES_RUNNING: AtomicBool = AtomicBool::new(false);
 
-const MAIN_TRAY_ID: &str = "skills-manager-tray";
+const MAIN_TRAY_ID: &str = "agent-hangar-tray";
 const TRAY_PRESET_ADD_PREFIX: &str = "tray-preset-add:";
 const TRAY_PRESET_REMOVE_PREFIX: &str = "tray-preset-remove:";
 const TRAY_OPEN_UPDATES_ID: &str = "tray-open-updates";
@@ -902,7 +902,7 @@ pub fn run() {
             });
 
             // Publish the CLI that ships in this bundle to a fixed path so
-            // agents can drive Skills Manager without it being on PATH. A
+            // agents can drive Agent Hangar without it being on PATH. A
             // ~15 MB copy plus one `--version` run, so never on the UI thread.
             // The crate version, not `tauri.conf.json`'s: it is what the CLI
             // reports about itself, and the bridge verifies the copy by asking

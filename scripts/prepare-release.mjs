@@ -80,9 +80,9 @@ function updateCargoPackageVersion(cargoToml, nextVersion) {
 }
 
 function updateCargoLockVersion(cargoLock, nextVersion) {
-  const packagePattern = /(\[\[package\]\]\nname = "skills-manager"\nversion = ")[^"]+("\n)/;
+  const packagePattern = /(\[\[package\]\]\nname = "agent-hangar"\nversion = ")[^"]+("\n)/;
   if (!packagePattern.test(cargoLock)) {
-    throw new Error('Missing skills-manager package entry in src-tauri/Cargo.lock');
+    throw new Error('Missing agent-hangar package entry in src-tauri/Cargo.lock');
   }
   return cargoLock.replace(
     packagePattern,

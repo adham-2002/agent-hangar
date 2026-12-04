@@ -110,7 +110,7 @@ npm run upstream -- pick <sha> [<sha>...]     # cherry-pick -x, oldest first
 - **Keep Agent Hangar's names in user-visible text.** Where upstream's text says
   "Skills Manager", write "Agent Hangar". `src/lib/brand.test.ts` fails if the
   old name reaches a locale file. Internal names stay as upstream has them:
-  `skills-manager-cli`, `~/.skills-manager`, Rust modules, git signatures.
+  `agent-hangar-cli`, `~/.skills-manager`, Rust modules, git signatures.
 - **Both sides added code at the same spot** (tests, imports): keep both.
 - **Upstream moved code the fork extended into a helper:** take upstream's
   helper and move the fork's addition into it. For example, the plugin backup
@@ -132,7 +132,7 @@ The report checks text only. After the picks, run everything:
 
 ```bash
 npm test && npm run lint && npx tsc -b
-cd src-tauri && cargo test --lib && cargo test --bin skills-manager-cli
+cd src-tauri && cargo test --lib && cargo test --bin agent-hangar-cli
 ```
 
 Two Rust tests always fail on Windows and are not caused by a pick:

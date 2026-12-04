@@ -239,7 +239,7 @@ mod tests {
 
     #[test]
     fn repo_name_validation() {
-        assert!(is_valid_repo_name("skills-manager-backup"));
+        assert!(is_valid_repo_name("agent-hangar-backup"));
         assert!(is_valid_repo_name("My_Backup.2026"));
         assert!(!is_valid_repo_name(""));
         assert!(!is_valid_repo_name("."));

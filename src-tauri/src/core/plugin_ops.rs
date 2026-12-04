@@ -1,5 +1,5 @@
 //! Every plugin operation, in one place, for both the app and
-//! `skills-manager-cli`: reading Claude's files for listing and on/off, and
+//! `agent-hangar-cli`: reading Claude's files for listing and on/off, and
 //! driving `claude plugin` for install, update, uninstall and marketplaces.
 //! Each change is recorded in the activity log, the way skill changes are.
 

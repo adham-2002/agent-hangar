@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 // The app is called Agent Hangar. Commits picked from the original project
 // (see docs/UPSTREAM.md) still say "Skills Manager", so a picked commit that
-// adds such a string would show the old name to users. Internal names
-// (`skills-manager-cli`, `~/.skills-manager`) are deliberately unchanged and
-// are not matched here.
-const OLD_NAME = /Skills Manager/;
+// adds such a string would show the old name to users. Names that are saved
+// on disk or shared between devices (`~/.skills-manager`, backup refs) are not
+// matched here; the old command name is.
+const OLD_NAME = /Skills Manager|skills-manager-cli/;
 
 const visible = import.meta.glob<string>(["/src/i18n/*.json", "/index.html"], {
   query: "?raw",
