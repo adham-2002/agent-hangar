@@ -820,6 +820,7 @@
     "retry": "重試",
     "loadFailed": "載入{{item}}失敗",
     "dataOutOfDate": "部分資料未成功重新整理",
+    "deploySkippedLinks": "已複製到 {{target}}，但略過了 {{count}} 個連結項目：{{items}}",
     "documentMissing": "沒有找到文件檔案",
     "presets": "Preset",
     "agents": "Agent 狀態",

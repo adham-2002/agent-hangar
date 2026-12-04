@@ -919,6 +919,8 @@
     "retry": "Retry",
     "loadFailed": "Failed to load {{item}}",
     "dataOutOfDate": "Some data could not be refreshed",
+    "deploySkippedLinks_one": "Copied to {{target}}, but 1 linked item was skipped: {{items}}",
+    "deploySkippedLinks_other": "Copied to {{target}}, but {{count}} linked items were skipped: {{items}}",
     "documentMissing": "No document file was found",
     "diffTooLarge": "Too many lines to compare here",
     "presets": "presets",

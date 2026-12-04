@@ -811,6 +811,8 @@
     "retry": "Reintentar",
     "loadFailed": "No se pudo cargar {{item}}",
     "dataOutOfDate": "No se pudieron actualizar algunos datos",
+    "deploySkippedLinks_one": "Copiado a {{target}}, pero se omitió 1 elemento enlazado: {{items}}",
+    "deploySkippedLinks_other": "Copiado a {{target}}, pero se omitieron {{count}} elementos enlazados: {{items}}",
     "documentMissing": "No se encontró ningún archivo de documento",
     "presets": "presets",
     "agents": "estado de agentes",

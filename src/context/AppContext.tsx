@@ -226,6 +226,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
+    // Copy-mode deploys skip symlinks inside a skill rather than failing;
+    // the backend says which, and the user should know what is missing.
+    const unlistenSkipped = listen<{ target: string; items: string[] }>(
+      "deploy-items-skipped",
+      (event) => {
+        const { target, items } = event.payload;
+        const shown = items.slice(0, 5).join(", ") + (items.length > 5 ? ", …" : "");
+        toast.warning(
+          i18n.t("common.deploySkippedLinks", { count: items.length, target, items: shown }),
+          { duration: 10000 }
+        );
+      }
+    );
+
     const unlistenPromise = listen("app-files-changed", () => {
       if (refreshTimer) {
         clearTimeout(refreshTimer);
@@ -241,6 +255,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (refreshTimer) {
         clearTimeout(refreshTimer);
       }
+      unlistenSkipped
+        .then((unlisten) => unlisten())
+        .catch(() => {});
       unlistenPromise
         .then((unlisten) => unlisten())
         .catch((error) => {

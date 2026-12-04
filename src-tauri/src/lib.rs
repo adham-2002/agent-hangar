@@ -851,6 +851,15 @@ pub fn run() {
             )?;
 
             core::panic_log::install_panic_hook(app.handle().clone());
+            {
+                // Copy-mode deploys skip symlinks; tell the user which (1.3).
+                let handle = app.handle().clone();
+                core::sync_engine::set_skipped_links_notifier(move |skipped| {
+                    if let Err(err) = handle.emit("deploy-items-skipped", &skipped) {
+                        log::warn!("Failed to emit deploy-items-skipped: {err}");
+                    }
+                });
+            }
             log::info!(
                 "app start: version={} os={} arch={}",
                 app.config().version.clone().unwrap_or_default(),

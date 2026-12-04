@@ -856,6 +856,16 @@ enum SyncTarget {
 }
 
 fn main() {
+    // Copy-mode deploys skip symlinks; say which on stderr so --json output
+    // on stdout stays clean.
+    sync_engine::set_skipped_links_notifier(|skipped| {
+        eprintln!(
+            "warning: skipped {} symlink(s) when copying to {}: {}",
+            skipped.items.len(),
+            skipped.target,
+            skipped.items.join(", ")
+        );
+    });
     let json = std::env::args()
         .skip(1)
         .take_while(|a| a != "--")

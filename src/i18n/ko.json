@@ -811,6 +811,7 @@
     "retry": "다시 시도",
     "loadFailed": "불러오지 못했습니다: {{item}}",
     "dataOutOfDate": "일부 데이터를 새로 고치지 못했습니다",
+    "deploySkippedLinks_other": "{{target}}에 복사했지만 링크 항목 {{count}}개를 건너뛰었습니다: {{items}}",
     "documentMissing": "문서 파일을 찾지 못했습니다",
     "presets": "프리셋",
     "agents": "에이전트 상태",

@@ -913,6 +913,7 @@
     "retry": "重试",
     "loadFailed": "加载{{item}}失败",
     "dataOutOfDate": "部分数据未成功刷新",
+    "deploySkippedLinks": "已复制到 {{target}}，但跳过了 {{count}} 个链接项：{{items}}",
     "documentMissing": "没有找到文档文件",
     "diffTooLarge": "行数太多，这里无法比较",
     "presets": "Preset",
