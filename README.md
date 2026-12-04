@@ -1,3 +1,5 @@
+<p align="center"><sub>Built on <a href="https://github.com/xingkongliang/skills-manager">skills-manager</a> by Tianliang Zhang (MIT).</sub></p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/agent-hangar-icon-dark.png" />

@@ -56,6 +56,36 @@ describe("links", () => {
   });
 });
 
+// Launch-prep 2.4: the original project is credited where people look first.
+const licenses = import.meta.glob<string>("/LICENSE*", { query: "?raw", import: "default", eager: true });
+const firstLine = (text: string) => text.replace(/^\uFEFF/, "").split(/\r?\n/)[0];
+
+describe("credit to the original project", () => {
+  it("is the first line of the README", () => {
+    for (const path of ["/README.md", "/README.zh-CN.md"]) {
+      const line = firstLine(sources[path]);
+      expect(line, path).toContain("Tianliang Zhang");
+      expect(line, path).toContain("github.com/xingkongliang/skills-manager");
+      expect(line, path).toContain("MIT");
+    }
+  });
+
+  it("is shown in the About screen", () => {
+    for (const locale of ["en", "zh"]) {
+      const basedOn = JSON.parse(sources[`/src/i18n/${locale}.json`]).settings.basedOn as string;
+      expect(basedOn, locale).toContain("skills-manager");
+      expect(basedOn, locale).toContain("Tianliang Zhang");
+    }
+  });
+
+  it("keeps the original MIT license text and copyright", () => {
+    const [license] = Object.values(licenses);
+    expect(license).toContain("Copyright (c) 2026 Tianliang Zhang");
+    expect(license).toContain("Permission is hereby granted, free of charge");
+    expect(license).toContain("THE SOFTWARE IS PROVIDED \"AS IS\"");
+  });
+});
+
 describe("app name", () => {
   it("reads the locale files", () => {
     expect(Object.keys(visible).length).toBeGreaterThanOrEqual(5);
