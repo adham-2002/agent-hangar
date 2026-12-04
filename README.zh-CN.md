@@ -40,6 +40,8 @@
 
 从 [最新版本](https://github.com/adham-2002/agent-hangar/releases/latest) 下载 Windows 安装包。数据保存在 `~/.skills-manager`。
 
+应用标识符（`com.agentskills.desktop`）和这个数据文件夹沿用自 skills-manager，**有意保持不变**，因此已有的库、设置和应用内更新都能继续使用；只有显示的名称改为 Agent Hangar。
+
 ## 引入 skills-manager 的更新
 
 可以逐个引入 skills-manager 的新功能和修复，而不影响 Agent Hangar 自己的改动。详见 [docs/UPSTREAM.md](docs/UPSTREAM.md)，或运行 `npm run upstream`。

@@ -52,6 +52,11 @@ npm run tauri build    # build an installer
 
 Your library lives in `~/.skills-manager`.
 
+The app identifier (`com.agentskills.desktop`) and that library folder are
+inherited from skills-manager and deliberately **unchanged**, so an existing
+library, its settings and in-app updates keep working. Only the visible name
+changed to Agent Hangar.
+
 ## Taking changes from skills-manager
 
 New features and fixes from skills-manager can be brought in one at a

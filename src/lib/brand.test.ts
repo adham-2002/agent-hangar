@@ -13,6 +13,24 @@ const visible = import.meta.glob<string>(["/src/i18n/*.json", "/index.html"], {
   eager: true,
 });
 
+// Launch-prep 2.1: the visible name changed, the app identifier did not. The
+// identifier decides where Windows keeps app data and which install an update
+// replaces, so changing it would orphan every existing user's library. A picked
+// upstream commit (`npm run upstream`) must not change it by accident.
+const config = import.meta.glob<string>("/src-tauri/tauri.conf.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+describe("app identifier", () => {
+  it("stays com.agentskills.desktop so existing data and updates keep working", () => {
+    const [raw] = Object.values(config);
+    expect(raw).toBeDefined();
+    expect(JSON.parse(raw).identifier).toBe("com.agentskills.desktop");
+  });
+});
+
 describe("app name", () => {
   it("reads the locale files", () => {
     expect(Object.keys(visible).length).toBeGreaterThanOrEqual(5);
