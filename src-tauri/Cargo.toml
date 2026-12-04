@@ -1,7 +1,7 @@
 [package]
 name = "skills-manager"
 version = "1.52.0"
-description = "Skills Manager - AI Agent Skills Central Manager"
+description = "Agent Hangar - one place to equip, inspect and maintain your AI coding agents"
 authors = ["tianliang"]
 license = "MIT"
 edition = "2021"

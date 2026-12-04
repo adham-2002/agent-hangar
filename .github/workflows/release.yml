@@ -116,7 +116,7 @@ jobs:
           fi
           {
             echo "body<<EOF"
-            echo "## Skills Manager ${{ github.ref_name }}"
+            echo "## Agent Hangar ${{ github.ref_name }}"
             echo ""
             echo "发布日期：\`${RELEASE_DATE}\`"
             echo "${RANGE_LINE}"
@@ -210,7 +210,7 @@ jobs:
           APPLE_API_KEY: ${{ startsWith(matrix.platform, 'macos') && secrets.APPLE_API_KEY || '' }}
         with:
           tagName: v__VERSION__
-          releaseName: 'Skills Manager v__VERSION__'
+          releaseName: 'Agent Hangar v__VERSION__'
           releaseBody: ${{ steps.changelog.outputs.body }}
           # Publish only after every platform is verified. v1.29.0 shipped with
           # Windows and Linux assets while both macOS legs were still notarizing,

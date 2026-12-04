@@ -18,7 +18,7 @@ use serde::Serialize;
 
 #[derive(Parser, Debug)]
 #[command(name = "skills-manager-cli")]
-#[command(about = "Shared-core CLI for skills-manager", version)]
+#[command(about = "Shared-core CLI for Agent Hangar", version)]
 struct Cli {
     #[arg(long, global = true)]
     json: bool,
