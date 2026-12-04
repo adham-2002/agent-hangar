@@ -1104,6 +1104,7 @@ pub fn run() {
             commands::settings::get_recent_log_excerpt,
             commands::settings::export_logs_zip,
             commands::settings::log_startup_event,
+            commands::settings::log_frontend_error,
             commands::settings::check_last_panic,
             commands::settings::clear_last_panic,
             commands::settings::app_exit,

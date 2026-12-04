@@ -666,6 +666,12 @@
     }
   },
   "settings": {
+    "loadErrors": {
+      "title": "部分设置加载失败",
+      "description": "有 {{count}} 项无法读取，显示的可能是默认值而不是你保存的设置。",
+      "showDetails": "详情",
+      "hideDetails": "收起详情"
+    },
     "title": "设置",
     "supportedAgents": "支持的 Agent",
     "agentsSummary": "已检测 {{detected}} 个，已启用 {{enabled}} 个，自定义 {{custom}} 个",

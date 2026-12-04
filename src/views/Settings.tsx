@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { LoadErrorBanner, type LoadError } from "../components/LoadErrorBanner";
 import {
   Folder,
   FolderOpen,
@@ -208,6 +209,20 @@ export function Settings() {
   const [addingCustom, setAddingCustom] = useState(false);
   const [editingIconFor, setEditingIconFor] = useState<string | null>(null);
   const [showMoreAgents, setShowMoreAgents] = useState(false);
+  // Values that failed to load. Each used to fail silently and leave a
+  // default on screen; now they are logged and listed in one banner.
+  const [loadErrors, setLoadErrors] = useState<LoadError[]>([]);
+  const reportLoadError = useCallback(
+    (item: string) => (error: unknown) => {
+      const message = getErrorMessage(error, String(error));
+      console.error(`Settings: failed to load ${item}`, error);
+      api.logFrontendError(`settings.load.${item}`, message).catch(() => {});
+      setLoadErrors((prev) =>
+        prev.some((e) => e.item === item) ? prev : [...prev, { item, message }]
+      );
+    },
+    []
+  );
 
   const GITHUB_URL = APP_REPO_URL;
   const WEBSITE_URL = "https://skillsmanager.dev";
@@ -350,10 +365,10 @@ export function Settings() {
   };
 
   useEffect(() => {
-    api.checkLastPanic().then(setLastPanic).catch(() => {});
-    api.getCentralRepoWarnings().then(setRepoWarnings).catch(() => {});
-    getVersion().then(setAppVersion).catch(() => {});
-  }, []);
+    api.checkLastPanic().then(setLastPanic).catch(reportLoadError("lastPanic"));
+    api.getCentralRepoWarnings().then(setRepoWarnings).catch(reportLoadError("centralRepoWarnings"));
+    getVersion().then(setAppVersion).catch(reportLoadError("appVersion"));
+  }, [reportLoadError]);
 
   useEffect(() => {
     if (!appVersion) return;
@@ -362,23 +377,25 @@ export function Settings() {
       .then((entries) => {
         if (!cancelled) setCurrentRelease(selectWhatsNew(entries, appVersion, null));
       })
-      .catch(() => {});
+      .catch((error) => {
+        if (!cancelled) reportLoadError("changelog")(error);
+      });
     return () => {
       cancelled = true;
     };
-  }, [appVersion, i18n.language]);
+  }, [appVersion, i18n.language, reportLoadError]);
 
   useEffect(() => {
-    api.getSettings("sync_mode").then((v) => { if (v) setSyncMode(v); });
-    api.getSettings("proxy_url").then((v) => { setProxyInput(v ?? ""); });
-    api.getSettings("close_action").then((v) => { setCloseAction(v ?? ""); });
+    api.getSettings("sync_mode").then((v) => { if (v) setSyncMode(v); }).catch(reportLoadError("sync_mode"));
+    api.getSettings("proxy_url").then((v) => { setProxyInput(v ?? ""); }).catch(reportLoadError("proxy_url"));
+    api.getSettings("close_action").then((v) => { setCloseAction(v ?? ""); }).catch(reportLoadError("close_action"));
     api.getSettings("show_tray_icon").then((v) => {
       const normalized = (v ?? "true").trim().toLowerCase();
       setShowTrayIcon(!(normalized === "false" || normalized === "0" || normalized === "no" || normalized === "off"));
-    });
-    api.getSettings("text_size").then((v) => { if (v) { setTextSize(v); applyTextSize(v); } });
-    api.getSettings("auto_update_check_interval").then((v) => { if (v) setAutoUpdateInterval(v); });
-    api.getSettings("auto_update_apply").then((v) => { if (v) setAutoUpdateApply(v); });
+    }).catch(reportLoadError("show_tray_icon"));
+    api.getSettings("text_size").then((v) => { if (v) { setTextSize(v); applyTextSize(v); } }).catch(reportLoadError("text_size"));
+    api.getSettings("auto_update_check_interval").then((v) => { if (v) setAutoUpdateInterval(v); }).catch(reportLoadError("auto_update_check_interval"));
+    api.getSettings("auto_update_apply").then((v) => { if (v) setAutoUpdateApply(v); }).catch(reportLoadError("auto_update_apply"));
     // The `skills-auto-updated` listener may populate this concurrently, so
     // keep whichever timestamp is newer rather than blindly overwriting.
     api.getSettings("auto_update_last_run_at").then((v) => {
@@ -386,26 +403,26 @@ export function Settings() {
       setAutoUpdateLastRun((prev) =>
         prev && Date.parse(prev) >= Date.parse(v) ? prev : v
       );
-    });
+    }).catch(reportLoadError("auto_update_last_run_at"));
     api.getCentralRepoPath().then((path) => {
       setCentralRepoPath(path);
       setCentralRepoPathInput(path);
-    }).catch(() => {});
-    api.getCentralRepoPathOverride().then(setCentralRepoPathOverride).catch(() => {});
-    api.getCentralRepoPendingPath().then(setCentralRepoPendingPath).catch(() => {});
+    }).catch(reportLoadError("centralRepoPath"));
+    api.getCentralRepoPathOverride().then(setCentralRepoPathOverride).catch(reportLoadError("centralRepoPathOverride"));
+    api.getCentralRepoPendingPath().then(setCentralRepoPendingPath).catch(reportLoadError("centralRepoPendingPath"));
 
     // The saved setting is the single source of truth. Do not backfill from
     // `.git/config` — that made a cleared URL reappear on reopen (#260).
     api.getSettings("git_backup_remote_url").then((v) => {
       setGitRemoteInput(v?.trim() || "");
-    }).catch(() => {});
+    }).catch(reportLoadError("git_backup_remote_url"));
     api.getSettings("git_backup_engine").then((v) => {
       setGitEngineGit2(v?.trim() === "git2");
-    }).catch(() => {});
+    }).catch(reportLoadError("git_backup_engine"));
     api.getSettings("merge_engine").then((v) => {
       setGitMergeEngineObject((v ?? "").trim() !== "system");
-    }).catch(() => {});
-  }, []);
+    }).catch(reportLoadError("merge_engine"));
+  }, [reportLoadError]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -1158,6 +1175,8 @@ export function Settings() {
       </div>
 
       <div className="space-y-6">
+        <LoadErrorBanner errors={loadErrors} />
+
         {/* Agent status */}
         <section>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

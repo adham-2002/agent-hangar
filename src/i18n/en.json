@@ -672,6 +672,13 @@
     }
   },
   "settings": {
+    "loadErrors": {
+      "title": "Some settings failed to load",
+      "description_one": "1 value could not be read, so it may show a default instead of your saved setting.",
+      "description_other": "{{count}} values could not be read, so they may show defaults instead of your saved settings.",
+      "showDetails": "Details",
+      "hideDetails": "Hide details"
+    },
     "title": "Settings",
     "supportedAgents": "Supported Agents",
     "agentsSummary": "{{detected}} detected, {{enabled}} enabled, {{custom}} custom",

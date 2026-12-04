@@ -571,6 +571,12 @@
     }
   },
   "settings": {
+    "loadErrors": {
+      "title": "일부 설정을 불러오지 못했습니다",
+      "description_other": "{{count}}개 값을 읽지 못해 저장한 설정 대신 기본값이 표시될 수 있습니다.",
+      "showDetails": "자세히",
+      "hideDetails": "접기"
+    },
     "title": "설정",
     "supportedAgents": "지원 에이전트",
     "agentsSummary": "찾음 {{detected}}개, 사용 {{enabled}}개, 사용자 지정 {{custom}}개",

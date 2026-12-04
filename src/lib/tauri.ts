@@ -566,6 +566,10 @@ export const clearLastPanic = () =>
 export const logStartupEvent = (label: string, elapsedMs: number) =>
   invoke<void>("log_startup_event", { label, elapsedMs: Math.round(elapsedMs) });
 
+/** Writes a frontend failure into the app's log file (sanitized by the backend). */
+export const logFrontendError = (context: string, message: string) =>
+  invoke<void>("log_frontend_error", { context, message });
+
 // ── Git Backup ──
 
 export type GitUpstreamHealth =

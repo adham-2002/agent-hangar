@@ -571,6 +571,13 @@
     "viewOnWeb": "Ver en skills.sh"
   },
   "settings": {
+    "loadErrors": {
+      "title": "No se pudieron cargar algunos ajustes",
+      "description_one": "No se pudo leer 1 valor; puede mostrarse el predeterminado en lugar de tu ajuste guardado.",
+      "description_other": "No se pudieron leer {{count}} valores; pueden mostrarse los predeterminados en lugar de tus ajustes guardados.",
+      "showDetails": "Detalles",
+      "hideDetails": "Ocultar detalles"
+    },
     "about": "Acerca de",
     "addAgent": "Añadir",
     "addCustomAgent": "Nuevo agente",

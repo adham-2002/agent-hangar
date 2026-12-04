@@ -55,6 +55,55 @@ pub fn log_startup_event(label: String, elapsed_ms: u64) {
     log::info!("frontend startup: {display} {elapsed_ms} ms");
 }
 
+/// Writes a frontend failure (e.g. a Settings value that failed to load)
+/// into the backend log file, so it shows up in exported logs.
+///
+/// Both fields are untrusted: control characters are stripped (no injected
+/// log lines), lengths are capped, and the message goes through
+/// `log_sanitize` so tokens, URL credentials, emails and the home path are
+/// not written out.
+#[tauri::command]
+pub fn log_frontend_error(context: String, message: String) {
+    log::warn!("{}", format_frontend_error(&context, &message));
+}
+
+fn format_frontend_error(context: &str, message: &str) -> String {
+    let clean = |s: &str, max: usize| -> String {
+        s.chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(max)
+            .collect::<String>()
+    };
+    let context = clean(context, 64);
+    let context = if context.trim().is_empty() {
+        "(unknown)".to_string()
+    } else {
+        context
+    };
+    let message = crate::core::log_sanitize::sanitize(&clean(message, 500));
+    format!("frontend error: {context}: {message}")
+}
+
+#[cfg(test)]
+mod frontend_error_tests {
+    use super::format_frontend_error;
+
+    #[test]
+    fn strips_newlines_caps_length_and_redacts_secrets() {
+        let line = format_frontend_error(
+            "settings.load.proxy_url",
+            "boom\nFAKE LOG LINE https://user:ghp_secret@example.com/x",
+        );
+        assert!(!line.contains('\n'));
+        assert!(!line.contains("ghp_secret"), "{line}");
+        assert!(line.starts_with("frontend error: settings.load.proxy_url: boom FAKE LOG LINE"));
+
+        let long = format_frontend_error(&"c".repeat(200), &"m".repeat(2000));
+        assert!(long.len() < 64 + 500 + 40);
+        assert!(format_frontend_error("\n", "x").contains("(unknown)"));
+    }
+}
+
 const SYNC_MODE_KEY: &str = "sync_mode";
 
 /// Whether `set_settings` must read the stored value before overwriting it.
