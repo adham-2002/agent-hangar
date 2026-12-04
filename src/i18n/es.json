@@ -802,7 +802,7 @@
     "updateRelocate": "Mueve Agent Hangar a tu carpeta de Aplicaciones y ábrelo desde allí para actualizarlo directamente.",
     "version": "Agent Hangar {{version}}",
     "viewUpdate": "Ver",
-    "website": "Sitio web"
+    "website": "GitHub"
   },
   "closeAction": {
     "title": "Comportamiento al cerrar",

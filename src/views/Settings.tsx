@@ -225,7 +225,6 @@ export function Settings() {
   );
 
   const GITHUB_URL = APP_REPO_URL;
-  const WEBSITE_URL = "https://skillsmanager.dev";
 
   const startEditPath = useCallback((key: string, currentPath: string) => {
     setEditingPathKey(key);
@@ -2012,7 +2011,7 @@ export function Settings() {
               </button>
               <button
                 type="button"
-                onClick={() => { openUrl(WEBSITE_URL).catch(() => {}); }}
+                onClick={() => { openUrl(GITHUB_URL).catch(() => {}); }}
                 className={`${actionButtonClass} bg-surface-hover hover:bg-surface-active text-tertiary border-border`}
               >
                 <Globe className="w-3 h-3" /> {t("settings.website")}

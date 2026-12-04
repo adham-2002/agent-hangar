@@ -31,6 +31,31 @@ describe("app identifier", () => {
   });
 });
 
+// Launch-prep 2.3: support, website and funding links must lead to this
+// project, not the original author's. The hosts are built from parts so this
+// file does not match itself.
+const THEIR_LINKS = new RegExp(
+  [["skillsmanager", "dev"].join("."), ["buymeacoffee", "com/jaytl"].join(".")].join("|"),
+);
+const sources = import.meta.glob<string>(["/src/**/*.{ts,tsx,json}", "/README*.md", "/index.html"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+describe("links", () => {
+  it("reads the sources", () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(100);
+  });
+
+  it("never point at the original project's website or funding page", () => {
+    const bad = Object.entries(sources)
+      .filter(([, text]) => THEIR_LINKS.test(text))
+      .map(([path]) => path);
+    expect(bad).toEqual([]);
+  });
+});
+
 describe("app name", () => {
   it("reads the locale files", () => {
     expect(Object.keys(visible).length).toBeGreaterThanOrEqual(5);
