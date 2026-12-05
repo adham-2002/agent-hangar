@@ -1328,7 +1328,15 @@ pub fn commits_behind(
 
     let temp = std::env::temp_dir().join(format!("agent-hangar-behind-{}", uuid::Uuid::new_v4()));
     let result = (|| -> Result<()> {
-        Repository::init_bare(&temp)?;
+        let scratch = Repository::init_bare(&temp)?;
+        // A filtered fetch leaves the blobs out on purpose. Older git (the
+        // versions on Linux and macOS runners) only accepts that when the
+        // repository is a partial clone, so register the source as a promisor
+        // remote, exactly as `git clone --filter` would.
+        let mut config = scratch.config()?;
+        config.set_str("remote.origin.url", url)?;
+        config.set_bool("remote.origin.promisor", true)?;
+        config.set_str("remote.origin.partialclonefilter", "blob:none")?;
         let mut revs: Vec<&str> = pairs.iter().map(|(rev, _)| rev.as_str()).collect();
         revs.push(head);
         revs.sort_unstable();
