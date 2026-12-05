@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Agent Hangar is now English-only and uses its own names everywhere. Your library, database, settings and backups move to the new names automatically the first time the app starts; nothing is deleted.
 
 ### User-facing
+- Insights shows each agent's tokens per message against its listing budget, warns when it is over, and marks skills whose description is cut. Per-skill estimates were checked against `/context` and are within 3%; the budget (about 10k tokens for Claude Code) was measured, not documented.
+- Insights, Clean up: finds the same skill in the library and the agent folders, tells identical copies from different ones, and keeps the one you choose. The others move to `~/.agent-hangar/trash/duplicates`; nothing is deleted.
+- A Git skill with an update shows how many commits behind it is ("Update · 12 commits behind"). The count comes from the remote's history and is left out when it cannot be known.
 - Relative links in a skill's SKILL.md (for example `references/guide.md`) now open that file inside the app, with a Back button. External links still open in the browser.
 - Copy-mode deploys skip symbolic links inside a skill instead of failing, and a warning names what was skipped.
 - Settings shows one "Some settings failed to load" banner, with details, when a value cannot be read, instead of silently showing defaults.
