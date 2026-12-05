@@ -90,27 +90,49 @@ struct RepoPathConfig {
     repoint_from: Option<String>,
 }
 
-fn default_base_dir() -> PathBuf {
-    home_base_dir()
+/// Folder and file names from before the app was called Agent Hangar. They are
+/// only ever read to adopt an existing install (see [`adopt_legacy_names`]);
+/// nothing new is written under them.
+const HOME_DIR_NAME: &str = ".agent-hangar";
+const LEGACY_HOME_DIR_NAME: &str = ".skills-manager";
+const CONFIG_DIR_NAME: &str = "agent-hangar";
+const LEGACY_CONFIG_DIR_NAME: &str = "skills-manager";
+const DB_FILE_NAME: &str = "agent-hangar.db";
+const LEGACY_DB_FILE_NAME: &str = "skills-manager.db";
+
+fn user_home() -> PathBuf {
+    if let Some(path) = HOME_DIR_OVERRIDE
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+    {
+        return path;
+    }
+    dirs::home_dir().expect("Cannot determine home directory")
 }
 
-/// `~/.skills-manager`, ignoring any configured relocation.
+/// Where the library belongs by default, whether or not it exists yet.
+fn default_base_dir() -> PathBuf {
+    user_home().join(HOME_DIR_NAME)
+}
+
+/// An install from before the rename that has not been adopted yet.
+fn legacy_home_dir() -> Option<PathBuf> {
+    let legacy = user_home().join(LEGACY_HOME_DIR_NAME);
+    (!default_base_dir().exists() && legacy.is_dir()).then_some(legacy)
+}
+
+/// `~/.agent-hangar`, ignoring any configured relocation.
 ///
 /// The library can be moved anywhere the user likes, but a few things must
 /// stay where another program can find them without being told — the CLI
 /// bridge an agent runs, above all. Those use this rather than [`base_dir`].
+///
+/// Until the app has adopted an install that predates the rename, this is
+/// still the old folder, so no process creates a second, empty library next to it.
 pub fn home_base_dir() -> PathBuf {
-    if let Some(path) = HOME_DIR_OVERRIDE
-        .get_or_init(|| Mutex::new(None))
-        .lock()
-        .unwrap()
-        .clone()
-    {
-        return path.join(".skills-manager");
-    }
-    dirs::home_dir()
-        .expect("Cannot determine home directory")
-        .join(".skills-manager")
+    legacy_home_dir().unwrap_or_else(default_base_dir)
 }
 
 #[cfg(test)]
@@ -139,10 +161,15 @@ fn config_file_path() -> PathBuf {
     {
         return path;
     }
-    dirs::config_dir()
-        .unwrap_or_else(default_base_dir)
-        .join("skills-manager")
-        .join(CONFIG_FILE_NAME)
+    let root = dirs::config_dir().unwrap_or_else(default_base_dir);
+    let current = root.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME);
+    let legacy = root.join(LEGACY_CONFIG_DIR_NAME).join(CONFIG_FILE_NAME);
+    // Not adopted yet (see `adopt_legacy_names`): keep using the old file.
+    if !current.exists() && legacy.exists() {
+        legacy
+    } else {
+        current
+    }
 }
 
 /// Distinguishes "no config file" (normal fresh install) from "config file
@@ -249,6 +276,11 @@ fn live_base_from(config: &RepoPathConfig) -> PathBuf {
     {
         if source.is_dir() {
             return source;
+        }
+    }
+    if config.repo_path.is_none() {
+        if let Some(legacy) = legacy_home_dir() {
+            return legacy;
         }
     }
     requested_base_from(config)
@@ -417,7 +449,15 @@ pub fn logs_dir() -> PathBuf {
 }
 
 pub fn db_path() -> PathBuf {
-    base_dir().join("skills-manager.db")
+    let base = base_dir();
+    let current = base.join(DB_FILE_NAME);
+    let legacy = base.join(LEGACY_DB_FILE_NAME);
+    // Not adopted yet (see `adopt_legacy_db_name`): keep using the old file.
+    if !current.exists() && legacy.exists() {
+        legacy
+    } else {
+        current
+    }
 }
 
 pub fn set_base_dir_override(path: Option<String>) -> Result<PathBuf> {
@@ -532,7 +572,7 @@ fn copy_symlink(source: &Path, destination: &Path) -> Result<()> {
 
 /// Files the app recreates on its own. A target holding nothing else is not a
 /// library: it is what an earlier session or the CLI bridge left behind.
-const REGENERABLE_ROOT_FILES: &[&str] = &[".skills-manager.lock", "git-askpass.sh"];
+const REGENERABLE_ROOT_FILES: &[&str] = &[".agent-hangar.lock", ".skills-manager.lock", "git-askpass.sh"];
 /// OS metadata, debris wherever it appears.
 const OS_METADATA_FILES: &[&str] = &[".DS_Store", "Thumbs.db", "desktop.ini"];
 
@@ -875,10 +915,101 @@ pub fn clear_repoint_from() -> Result<()> {
     Ok(())
 }
 
+fn rename_if_absent(legacy: &Path, current: &Path) -> bool {
+    if current.exists() || !legacy.exists() {
+        return false;
+    }
+    match fs::rename(legacy, current) {
+        Ok(()) => true,
+        Err(err) => {
+            // Typically a file still open in another process; the next launch retries.
+            log::warn!("central repo: cannot rename {legacy:?} to {current:?} ({err}); keeping the old name for now");
+            false
+        }
+    }
+}
+
+/// Adopt an install that predates the rename (its folders were
+/// `~/.skills-manager` and `<config>/skills-manager`).
+///
+/// - The config folder is renamed.
+/// - A library in the default location is queued as a normal library move to
+///   `~/.agent-hangar`: the existing mover (lease, rename or copy, retry
+///   marker) does the move, and the existing repoint step rewrites database
+///   paths and re-links every deployment. A library the user relocated is not
+///   moved.
+///
+/// Nothing is deleted; if anything cannot be renamed the old name keeps
+/// working and the next launch tries again.
+fn adopt_legacy_names_in(home: &Path, config_root: Option<&Path>) {
+    if let Some(root) = config_root {
+        rename_if_absent(&root.join(LEGACY_CONFIG_DIR_NAME), &root.join(CONFIG_DIR_NAME));
+    }
+    let legacy = home.join(LEGACY_HOME_DIR_NAME);
+    if !legacy.is_dir() || home.join(HOME_DIR_NAME).exists() {
+        return;
+    }
+    let mut config = load_config();
+    if config.repo_path.is_some() || config.pending_migration_from.is_some() {
+        return;
+    }
+    config.pending_migration_from = Some(legacy.to_string_lossy().to_string());
+    if let Err(err) = save_config(&config) {
+        log::warn!("central repo: cannot queue the move to {HOME_DIR_NAME} ({err}); will retry");
+    } else {
+        log::info!("central repo: adopting {legacy:?} as {HOME_DIR_NAME}");
+    }
+}
+
+fn adopt_legacy_names() {
+    // Tests must never rename a real folder: only a test that set its own home
+    // may exercise this, and the real config folder is never touched.
+    #[cfg(test)]
+    {
+        let overridden = HOME_DIR_OVERRIDE
+            .get_or_init(|| Mutex::new(None))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_some();
+        if !overridden {
+            return;
+        }
+        adopt_legacy_names_in(&user_home(), None);
+    }
+    #[cfg(not(test))]
+    adopt_legacy_names_in(&user_home(), dirs::config_dir().as_deref());
+}
+
+/// A lock file named before the rename travels along with a moved library.
+/// Nothing reads it any more and it holds no data, so the app tidies it away.
+fn remove_legacy_lock_file(base: &Path) {
+    let _ = fs::remove_file(base.join(".skills-manager.lock"));
+}
+
+/// Rename a pre-rename database (and its journal files) in `base`. The main
+/// file goes first and the journal files only follow it, so a database is
+/// never separated from its journal.
+fn adopt_legacy_db_name(base: &Path) {
+    for suffix in ["", "-wal", "-shm"] {
+        let legacy = base.join(format!("{LEGACY_DB_FILE_NAME}{suffix}"));
+        let current = base.join(format!("{DB_FILE_NAME}{suffix}"));
+        if suffix.is_empty() {
+            if !rename_if_absent(&legacy, &current) {
+                return;
+            }
+        } else {
+            rename_if_absent(&legacy, &current);
+        }
+    }
+}
+
 /// `allow_migration`: whether this process may carry out a pending move. Only
 /// the app at startup and an explicit CLI `repo set-path` do; everything else
 /// keeps running against the library where it is.
 pub fn ensure_central_repo(allow_migration: bool) -> Result<()> {
+    if allow_migration && !base_dir_override_active() {
+        adopt_legacy_names();
+    }
     // A config file that exists but cannot be used means the app is about to
     // run against the default location even though the user configured (and
     // populated) another one. Never let that pass silently — it presents as
@@ -915,8 +1046,14 @@ pub fn ensure_central_repo(allow_migration: bool) -> Result<()> {
     // A `--skills-root` run keeps its state under the default home too, so it
     // shares the lease; it just never moves the app's library.
     let override_active = base_dir_override_active();
+    let legacy_db_here = {
+        let base = base_dir();
+        !base.join(DB_FILE_NAME).exists() && base.join(LEGACY_DB_FILE_NAME).exists()
+    };
     let may_move = take_library_lease(
-        allow_migration && !override_active && config.pending_migration_from.is_some(),
+        allow_migration
+            && !override_active
+            && (config.pending_migration_from.is_some() || legacy_db_here),
     );
     if may_move {
         // Re-read: another process may have finished a move while we waited.
@@ -931,10 +1068,15 @@ pub fn ensure_central_repo(allow_migration: bool) -> Result<()> {
                 ));
             }
         }
+        // The library may have just moved: its database still has the old name.
+        adopt_legacy_db_name(&base_dir());
         downgrade_library_lease();
     }
     // Re-resolve: a completed move changed the base.
     let current_base = base_dir();
+    if allow_migration && !override_active {
+        remove_legacy_lock_file(&current_base);
+    }
 
     // Legacy `.agent-skills` migration must run before create_dir_all below:
     // it renames entries into `current_base` and skips ones that already
@@ -1026,7 +1168,7 @@ mod tests {
         let dst = home_base_dir(); // moving back to the default home
         fs::write(src.path().join("a.txt"), b"src").unwrap();
         fs::create_dir_all(&dst).unwrap();
-        fs::write(dst.join(".skills-manager.lock"), b"pid=1").unwrap();
+        fs::write(dst.join(".agent-hangar.lock"), b"pid=1").unwrap();
         fs::write(dst.join(".DS_Store"), b"").unwrap();
         fs::create_dir_all(dst.join("skills")).unwrap();
         fs::create_dir_all(dst.join("cache/repos")).unwrap();
@@ -1233,13 +1375,13 @@ mod tests {
         let dst = tempfile::tempdir().unwrap();
         fs::write(src.path().join("a.txt"), b"src").unwrap();
         fs::create_dir_all(dst.path().join("bin")).unwrap();
-        fs::write(dst.path().join("bin/skills-manager-cli"), b"mine").unwrap();
+        fs::write(dst.path().join("bin/agent-hangar-cli"), b"mine").unwrap();
 
         let mut config = config_migrating(src.path(), dst.path());
         let outcome = migrate_repo_if_needed(&mut config, dst.path());
 
         assert!(matches!(outcome, MigrationOutcome::UseSource));
-        assert!(dst.path().join("bin/skills-manager-cli").exists());
+        assert!(dst.path().join("bin/agent-hangar-cli").exists());
     }
 
     #[test]
@@ -1365,6 +1507,105 @@ mod tests {
         assert_eq!(config.pending_migration_from, None);
     }
 
+    /// An install from before the rename keeps working untouched until the app
+    /// adopts it, and adopting it moves the library, renames the database and
+    /// leaves the marker that makes the app rewrite database paths and links.
+    #[test]
+    fn a_pre_rename_install_is_adopted() {
+        let _guard = test_base_dir_lock();
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        let legacy = home.join(LEGACY_HOME_DIR_NAME);
+        fs::create_dir_all(legacy.join("skills/demo")).unwrap();
+        fs::write(legacy.join("skills/demo/SKILL.md"), b"# demo").unwrap();
+        fs::write(legacy.join(LEGACY_DB_FILE_NAME), b"db").unwrap();
+        fs::write(legacy.join(format!("{LEGACY_DB_FILE_NAME}-wal")), b"wal").unwrap();
+        set_test_home_dir_override(Some(home.clone()));
+        set_test_config_path_override(Some(tmp.path().join("cfg/config.json")));
+
+        // Before adoption (a CLI call, or the app not started yet) everything
+        // keeps using the old folder, and nothing new is created next to it.
+        assert_eq!(home_base_dir(), legacy);
+        assert_eq!(base_dir(), legacy);
+        assert_eq!(db_path(), legacy.join(LEGACY_DB_FILE_NAME));
+        assert!(!home.join(HOME_DIR_NAME).exists());
+
+        // The app starts: queue the move, run it, rename the database.
+        adopt_legacy_names_in(&home, None);
+        let mut config = load_config();
+        assert_eq!(config.pending_migration_from.as_deref(), legacy.to_str());
+        assert_eq!(base_dir(), legacy, "the live library stays put until it is moved");
+        let target = requested_base_from(&config);
+        assert_eq!(target, home.join(HOME_DIR_NAME));
+        let outcome = migrate_repo_if_needed(&mut config, &target);
+        save_config(&config).unwrap();
+        adopt_legacy_db_name(&base_dir());
+
+        let current = home.join(HOME_DIR_NAME);
+        let saved = load_config();
+        let resolved = (home_base_dir(), base_dir(), db_path());
+        set_test_home_dir_override(None);
+        set_test_config_path_override(None);
+
+        assert!(matches!(outcome, MigrationOutcome::Proceed));
+        assert!(!legacy.exists(), "the old folder is gone after the move");
+        assert_eq!(fs::read(current.join("skills/demo/SKILL.md")).unwrap(), b"# demo");
+        assert_eq!(fs::read(current.join(DB_FILE_NAME)).unwrap(), b"db");
+        assert_eq!(fs::read(current.join(format!("{DB_FILE_NAME}-wal"))).unwrap(), b"wal");
+        assert!(!current.join(LEGACY_DB_FILE_NAME).exists());
+        assert_eq!(saved.pending_migration_from, None);
+        assert_eq!(saved.repoint_from.as_deref(), legacy.to_str());
+        assert_eq!(resolved, (current.clone(), current.clone(), current.join(DB_FILE_NAME)));
+    }
+
+    /// A library the user moved elsewhere is theirs: adoption never queues a
+    /// move for it, and a second call changes nothing.
+    #[test]
+    fn adoption_leaves_a_relocated_library_alone() {
+        let _guard = test_base_dir_lock();
+        let tmp = tempfile::tempdir().unwrap();
+        let home = tmp.path().join("home");
+        fs::create_dir_all(home.join(LEGACY_HOME_DIR_NAME)).unwrap();
+        set_test_home_dir_override(Some(home.clone()));
+        set_test_config_path_override(Some(tmp.path().join("cfg/config.json")));
+        save_config(&RepoPathConfig {
+            repo_path: Some(tmp.path().join("elsewhere").to_string_lossy().to_string()),
+            ..Default::default()
+        })
+        .unwrap();
+
+        adopt_legacy_names_in(&home, None);
+        adopt_legacy_names_in(&home, None);
+        let config = load_config();
+        set_test_home_dir_override(None);
+        set_test_config_path_override(None);
+
+        assert_eq!(config.pending_migration_from, None);
+        assert!(home.join(LEGACY_HOME_DIR_NAME).exists());
+        assert!(!home.join(HOME_DIR_NAME).exists());
+    }
+
+    #[test]
+    fn the_empty_lock_file_from_before_the_rename_is_tidied_away() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(".skills-manager.lock"), b"").unwrap();
+        fs::write(tmp.path().join(".agent-hangar.lock"), b"").unwrap();
+        remove_legacy_lock_file(tmp.path());
+        assert!(!tmp.path().join(".skills-manager.lock").exists());
+        assert!(tmp.path().join(".agent-hangar.lock").exists());
+    }
+
+    /// Renaming never overwrites: a database that already has its new name wins.
+    #[test]
+    fn adopting_a_database_name_never_overwrites() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(LEGACY_DB_FILE_NAME), b"old").unwrap();
+        fs::write(tmp.path().join(DB_FILE_NAME), b"new").unwrap();
+        adopt_legacy_db_name(tmp.path());
+        assert_eq!(fs::read(tmp.path().join(DB_FILE_NAME)).unwrap(), b"new");
+        assert_eq!(fs::read(tmp.path().join(LEGACY_DB_FILE_NAME)).unwrap(), b"old");
+    }
+
     #[test]
     fn no_pending_migration_is_a_noop() {
         let dst = tempfile::tempdir().unwrap();
@@ -1433,6 +1674,7 @@ mod tests {
 
     #[test]
     fn external_base_dir_lives_under_default_base_external() {
+        let _guard = test_base_dir_lock();
         let dir = external_base_dir(Path::new("/tmp/some/my-skills"));
         let prefix = default_base_dir().join("external");
         assert!(
@@ -1445,6 +1687,7 @@ mod tests {
 
     #[test]
     fn external_base_dir_is_stable_for_same_path() {
+        let _guard = test_base_dir_lock();
         let a = external_base_dir(Path::new("/tmp/some/my-skills"));
         let b = external_base_dir(Path::new("/tmp/some/my-skills"));
         assert_eq!(a, b);
@@ -1452,6 +1695,7 @@ mod tests {
 
     #[test]
     fn external_base_dir_differs_for_different_paths() {
+        let _guard = test_base_dir_lock();
         let a = external_base_dir(Path::new("/tmp/one/my-skills"));
         let b = external_base_dir(Path::new("/tmp/two/my-skills"));
         assert_ne!(a, b);
@@ -1459,6 +1703,7 @@ mod tests {
 
     #[test]
     fn external_base_dir_does_not_pollute_skills_root_or_its_parent() {
+        let _guard = test_base_dir_lock();
         let skills_root = Path::new("/tmp/external-test/my-skills");
         let dir = external_base_dir(skills_root);
         assert!(!dir.starts_with(skills_root));
@@ -1474,6 +1719,7 @@ mod tests {
 
     #[test]
     fn external_base_dir_relative_path_is_stable_against_absolute_form() {
+        let _guard = test_base_dir_lock();
         // For a not-yet-existing target, a relative path should namespace the
         // same as its cwd-absolutized form. We simulate by passing both forms
         // and asserting they match.
@@ -1485,6 +1731,7 @@ mod tests {
 
     #[test]
     fn external_base_dir_normalizes_redundant_segments() {
+        let _guard = test_base_dir_lock();
         // `./x`, `x`, and `a/../x` should all hash to the same namespace when
         // none of them exist on disk.
         let plain = external_base_dir(Path::new("nonexistent-norm-target"));

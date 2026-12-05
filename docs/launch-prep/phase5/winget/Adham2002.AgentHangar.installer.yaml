@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: Adham2002.AgentHangar
+PackageVersion: 1.55.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /S
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/adham-2002/agent-hangar/releases/download/v1.55.0/Agent.Hangar_1.55.0_x64-setup.exe
+    InstallerSha256: REPLACE_WITH_SHA256_OF_THE_RELEASED_FILE
+ManifestType: installer
+ManifestVersion: 1.6.0

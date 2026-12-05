@@ -298,6 +298,102 @@ fn copy_skill_dir(src: &Path, dst: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Long paths (launch-prep 1.7): a skill with a 180+ character name inside
+/// a deep folder, so the full paths are well past Windows' 260-char MAX_PATH.
+#[cfg(test)]
+mod long_path_tests {
+    use super::*;
+    use crate::core::{content_hash, sync_engine};
+    use std::fs;
+
+    const NAME_LEN: usize = 185;
+
+    fn long_name() -> String {
+        let mut name = String::from("a-skill-with-a-very-long-name");
+        while name.len() < NAME_LEN {
+            name.push_str("-and-more");
+        }
+        name.truncate(NAME_LEN);
+        name
+    }
+
+    fn deep_dir(root: &Path) -> PathBuf {
+        root.join("projects")
+            .join("client-workspaces-with-long-folder-names")
+            .join("nested-team-folder")
+            .join("skills-source-checkout")
+    }
+
+    #[test]
+    fn long_named_skill_in_a_deep_folder_installs_and_deploys() {
+        let tmp = tempfile::tempdir().unwrap();
+        let name = long_name();
+        assert!(name.len() >= 180);
+
+        let source = deep_dir(tmp.path()).join(&name);
+        fs::create_dir_all(source.join("references/deeper")).unwrap();
+        fs::write(source.join("SKILL.md"), "---
+name: long
+---
+# Long
+").unwrap();
+        let deep_file = source.join("references/deeper/notes-with-a-long-file-name.md");
+        fs::write(&deep_file, "notes").unwrap();
+        assert!(
+            deep_file.as_os_str().len() > 260,
+            "fixture must exceed MAX_PATH: {}",
+            deep_file.as_os_str().len()
+        );
+
+        // Install into the central library.
+        let central = tmp.path().join("central").join("skills").join(&name);
+        let installed = install_from_local_to_destination(&source, Some(&name), &central).unwrap();
+        assert_eq!(installed.name, name);
+        assert_eq!(installed.central_path, central);
+        assert!(central.join("references/deeper/notes-with-a-long-file-name.md").is_file());
+        assert_eq!(installed.content_hash, content_hash::hash_directory(&source).unwrap());
+
+        let agent_skills = tmp.path().join("agent-home").join(".claude").join("skills");
+        fs::create_dir_all(&agent_skills).unwrap();
+
+        // Deploy as a copy.
+        let copy_target = agent_skills.join(format!("{name}-copy"));
+        let mode = sync_engine::sync_skill(
+            &central,
+            &copy_target,
+            sync_engine::SyncMode::Copy,
+            sync_engine::ReplacePolicy::NoClobber,
+        )
+        .unwrap();
+        assert!(matches!(mode, sync_engine::SyncMode::Copy));
+        assert_eq!(
+            fs::read_to_string(copy_target.join("references/deeper/notes-with-a-long-file-name.md"))
+                .unwrap(),
+            "notes"
+        );
+
+        // Deploy as a link (a junction on Windows without symlink rights).
+        let link_target = agent_skills.join(&name);
+        let mode = sync_engine::sync_skill(
+            &central,
+            &link_target,
+            sync_engine::SyncMode::Symlink,
+            sync_engine::ReplacePolicy::NoClobber,
+        )
+        .unwrap();
+        assert!(matches!(mode, sync_engine::SyncMode::Symlink));
+        assert!(sync_engine::is_target_current(&central, &link_target, mode, None, None));
+        assert!(link_target.join("references/deeper/notes-with-a-long-file-name.md").is_file());
+
+        // Removing both deployments leaves the central copy alone.
+        sync_engine::remove_target(&link_target).unwrap();
+        sync_engine::remove_target(&copy_target).unwrap();
+        assert!(fs::symlink_metadata(&link_target).is_err());
+        assert!(fs::symlink_metadata(&copy_target).is_err());
+        assert!(central.join("SKILL.md").is_file());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

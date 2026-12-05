@@ -465,9 +465,14 @@ fn resolve_path_collisions(plan: &mut MergePlan, input: &DecisionInput) -> Resul
 
 /// Residual files inside the managed metadata subdirectories that the app
 /// never writes: anything non-`.json` under skills/scenarios/scenario-skills,
-/// plus atomic-write temp leftovers anywhere under `.skills-manager/`.
+/// plus atomic-write temp leftovers anywhere under the metadata folder.
 pub(crate) fn is_metadata_namespace_junk(path: &str) -> bool {
-    let Some(rest) = path.strip_prefix(".skills-manager/") else {
+    let current = format!("{}/", super::snapshot::METADATA_DIR);
+    let legacy = format!("{}/", super::snapshot::LEGACY_METADATA_DIR);
+    let Some(rest) = path
+        .strip_prefix(current.as_str())
+        .or_else(|| path.strip_prefix(legacy.as_str()))
+    else {
         return false;
     };
     if rest.contains(".tmp.") {

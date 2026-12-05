@@ -68,6 +68,14 @@ export interface SkillDocument {
   central_path: string;
 }
 
+/** One file inside a skill, read for the in-app viewer. */
+export interface SkillFileContent {
+  relative_path: string;
+  content_kind: "text" | "binary" | "too_large";
+  /** Present only when `content_kind === "text"`. */
+  text: string | null;
+}
+
 export interface SourceSkillDocument {
   skill_id: string;
   filename: string;
@@ -255,6 +263,9 @@ export const getSkillsForPreset = (presetId: string) =>
 
 export const getSkillDocument = (skillId: string) =>
   invoke<SkillDocument>("get_skill_document", { skillId });
+
+export const readSkillFile = (skillId: string, relativePath: string) =>
+  invoke<SkillFileContent>("read_skill_file", { skillId, relativePath });
 
 export const getSourceSkillDocument = (skillId: string) =>
   invoke<SourceSkillDocument>("get_source_skill_document", { skillId });
@@ -554,6 +565,10 @@ export const clearLastPanic = () =>
  */
 export const logStartupEvent = (label: string, elapsedMs: number) =>
   invoke<void>("log_startup_event", { label, elapsedMs: Math.round(elapsedMs) });
+
+/** Writes a frontend failure into the app's log file (sanitized by the backend). */
+export const logFrontendError = (context: string, message: string) =>
+  invoke<void>("log_frontend_error", { context, message });
 
 // ── Git Backup ──
 
@@ -1029,13 +1044,40 @@ export interface ContextCost {
 }
 
 export interface ContextCosts {
-  skills: { id: string; cost: ContextCost }[];
+  skills: { id: string; cost: ContextCost; truncated: boolean }[];
   plugins: { id: string; cost: ContextCost; source: "claude" | "estimate" }[];
 }
 
 export const getSkillUsage = () => invoke<UsageReport>("get_skill_usage");
 
 export const getContextCosts = () => invoke<ContextCosts>("get_context_costs");
+
+export type DuplicateCopy = {
+  path: string;
+  /** An agent key, or "library" for the library's own copy. */
+  tool: string;
+  fingerprint: string | null;
+  modified_ms: number;
+};
+export type DuplicateSet = {
+  name: string;
+  kind: "same_content" | "different_content";
+  copies: DuplicateCopy[];
+};
+
+/**
+ * For skills with an update available: how many commits their installed
+ * revision is behind the source. A skill that is absent from the answer, or
+ * `null`, has no number (not from Git, or its history cannot be compared).
+ */
+export const getSkillsCommitsBehind = (skillIds: string[]) =>
+  invoke<Record<string, number | null>>("get_skills_commits_behind", { skillIds });
+
+export const findDuplicateSkills = () => invoke<DuplicateSet[]>("find_duplicate_skills");
+
+/** Moves one agent-side copy into the trash folder; returns where it went. */
+export const trashDuplicateCopy = (path: string, tool: string) =>
+  invoke<string>("trash_duplicate_copy", { path, tool });
 
 // ── Writing and checking skills ──
 

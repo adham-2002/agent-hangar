@@ -5,6 +5,8 @@ pub mod git_backup;
 pub mod insights;
 pub mod memory;
 pub mod projects;
+pub mod behind;
+pub mod duplicates;
 pub mod scan;
 pub mod plugins;
 pub mod presets;

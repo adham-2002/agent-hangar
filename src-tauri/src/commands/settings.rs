@@ -55,6 +55,55 @@ pub fn log_startup_event(label: String, elapsed_ms: u64) {
     log::info!("frontend startup: {display} {elapsed_ms} ms");
 }
 
+/// Writes a frontend failure (e.g. a Settings value that failed to load)
+/// into the backend log file, so it shows up in exported logs.
+///
+/// Both fields are untrusted: control characters are stripped (no injected
+/// log lines), lengths are capped, and the message goes through
+/// `log_sanitize` so tokens, URL credentials, emails and the home path are
+/// not written out.
+#[tauri::command]
+pub fn log_frontend_error(context: String, message: String) {
+    log::warn!("{}", format_frontend_error(&context, &message));
+}
+
+fn format_frontend_error(context: &str, message: &str) -> String {
+    let clean = |s: &str, max: usize| -> String {
+        s.chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .take(max)
+            .collect::<String>()
+    };
+    let context = clean(context, 64);
+    let context = if context.trim().is_empty() {
+        "(unknown)".to_string()
+    } else {
+        context
+    };
+    let message = crate::core::log_sanitize::sanitize(&clean(message, 500));
+    format!("frontend error: {context}: {message}")
+}
+
+#[cfg(test)]
+mod frontend_error_tests {
+    use super::format_frontend_error;
+
+    #[test]
+    fn strips_newlines_caps_length_and_redacts_secrets() {
+        let line = format_frontend_error(
+            "settings.load.proxy_url",
+            "boom\nFAKE LOG LINE https://user:ghp_secret@example.com/x",
+        );
+        assert!(!line.contains('\n'));
+        assert!(!line.contains("ghp_secret"), "{line}");
+        assert!(line.starts_with("frontend error: settings.load.proxy_url: boom FAKE LOG LINE"));
+
+        let long = format_frontend_error(&"c".repeat(200), &"m".repeat(2000));
+        assert!(long.len() < 64 + 500 + 40);
+        assert!(format_frontend_error("\n", "x").contains("(unknown)"));
+    }
+}
+
 const SYNC_MODE_KEY: &str = "sync_mode";
 
 /// Whether `set_settings` must read the stored value before overwriting it.
@@ -640,7 +689,7 @@ mod tests {
     fn a_labelled_release_tag_is_compared_by_its_version() {
         assert_eq!(version_from_tag("v1.48.0"), "1.48.0");
         assert_eq!(version_from_tag("fork-1.47.0"), "1.47.0");
-        assert_eq!(version_from_tag("skills-manager-2.0.0-beta.1"), "2.0.0-beta.1");
+        assert_eq!(version_from_tag("agent-hangar-2.0.0-beta.1"), "2.0.0-beta.1");
         assert!(!version_gt(&version_from_tag("fork-1.47.0"), "1.48.0"));
         assert!(version_gt(&version_from_tag("fork-1.49.0"), "1.48.0"));
         assert!(version_gt(&version_from_tag("v1.48.1"), "1.48.0"));
@@ -754,7 +803,7 @@ pub async fn update_install_blocker() -> Result<Option<String>, AppError> {
             return Ok(None);
         };
         match tempfile::Builder::new()
-            .prefix(".skills-manager-update-probe")
+            .prefix(".agent-hangar-update-probe")
             .tempfile_in(parent)
         {
             Ok(_) => Ok(None),
@@ -809,7 +858,7 @@ pub async fn hide_to_tray(
 }
 
 /// The version a release tag names: `v1.48.0`, `fork-1.48.0` and
-/// `skills-manager-1.48.0` all give `1.48.0`. Everything before the first
+/// `agent-hangar-1.48.0` all give `1.48.0`. Everything before the first
 /// digit is a label, not part of the version; reading it as one made
 /// `fork-1.47.0` look newer than 1.48.0.
 fn version_from_tag(tag: &str) -> String {

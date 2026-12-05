@@ -1,6 +1,6 @@
 ---
 name: agent-hangar
-description: Manage the user's shared agent-skill library and Claude Code plugins via skills-manager-cli — install, update, remove, deploy or undeploy skills per agent or into a project's own agent directories, manage presets, organize tags, search, adopt existing skills, and install, update, remove or turn on/off Claude Code plugins and their marketplaces. Use this whenever the user wants to turn work done in the session into a new skill, wants Claude Code, Codex, Cursor, or another agent to gain or lose a skill (globally or in one repo), wants to organize the central library, or asks what is installed or deployed. Also use it when the user mentions Agent Hangar, or, inside the Agent Hangar source repo, asks to check skills-manager (the original project) for features or fixes to add. Prefer this over direct agent-folder installs because Agent Hangar preserves source metadata, preset membership, updates, and cross-agent deployment state.
+description: Manage the user's shared agent-skill library and Claude Code plugins via agent-hangar-cli — install, update, remove, deploy or undeploy skills per agent or into a project's own agent directories, manage presets, organize tags, search, adopt existing skills, and install, update, remove or turn on/off Claude Code plugins and their marketplaces. Use this whenever the user wants to turn work done in the session into a new skill, wants Claude Code, Codex, Cursor, or another agent to gain or lose a skill (globally or in one repo), wants to organize the central library, or asks what is installed or deployed. Also use it when the user mentions Agent Hangar. Prefer this over direct agent-folder installs because Agent Hangar preserves source metadata, preset membership, updates, and cross-agent deployment state.
 ---
 
 ## Before doing anything
@@ -9,14 +9,14 @@ description: Manage the user's shared agent-skill library and Claude Code plugin
    shell):
 
    ```bash
-   D="$HOME/.skills-manager/bin"
-   B="$D/skills-manager-cli"; [ -e "$B" ] || B="$B.exe"   # .exe on Windows
+   D="$HOME/.agent-hangar/bin"
+   B="$D/agent-hangar-cli"; [ -e "$B" ] || B="$B.exe"   # .exe on Windows
    if [ -s "$D/.version" ] && [ -x "$B" ]; then
      echo "$B"
    elif [ -s "$D/.version" ] || [ -e "$B" ]; then
      echo BRIDGE_BROKEN
    else
-     P="$(command -v skills-manager-cli 2>/dev/null || true)"
+     P="$(command -v agent-hangar-cli 2>/dev/null || true)"
      [ -x "$P" ] && echo "$P"
    fi
    ```
@@ -27,7 +27,7 @@ description: Manage the user's shared agent-skill library and Claude Code plugin
 
    The three outcomes:
 
-   - **A path under `~/.skills-manager/bin`** — the desktop app published this
+   - **A path under `~/.agent-hangar/bin`** — the desktop app published this
      copy, and the `.version` stamp appears only after it has been verified, so
      it always matches the app the user is running. Use it.
    - **`BRIDGE_BROKEN`** — something the app left behind is here but does not
@@ -81,7 +81,7 @@ Never add `--force` on your own.
 
 ## Mental model
 
-There's **one central library** at `~/.skills-manager/skills/` that all agents share. Each skill has source metadata, preset membership, tags, and zero or more real deployments in agent directories. A **preset** is a reusable group; several presets may be deployed at the same time.
+There's **one central library** at `~/.agent-hangar/skills/` that all agents share. Each skill has source metadata, preset membership, tags, and zero or more real deployments in agent directories. A **preset** is a reusable group; several presets may be deployed at the same time.
 
 Keep these three states separate:
 - **Library**: install/remove controls whether Agent Hangar owns the skill.
@@ -481,12 +481,6 @@ Report which skills actually refreshed (`refreshed: true` in the JSON) vs which 
 ```
 
 If it exits with code 3, follow the approval rule under **Plugins** before anything else. Report that the plugin is active in new Claude Code sessions.
-
-## Agent Hangar's own source: updates from skills-manager
-
-Only when working **in the Agent Hangar source repository** (it has `scripts/upstream.mjs`) and the user asks to check skills-manager, the original project, for something like "check the original project", "what's new in skills-manager" or "what can we add": read [references/upstream-sync.md](references/upstream-sync.md) and follow it.
-
-That guide pulls the original project's latest code and writes a full report: every new feature, grouped as safe to add, add with care, conflicts with Agent Hangar's own features, or skip. Code changes only after the user picks what to take. This is not part of managing a skill library.
 
 ## Pitfalls
 

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readPreference } from "./useSkillViewMode";
 
-const KEY = "skills-manager.skillViewMode";
+const KEY = "agent-hangar.skillViewMode";
 afterEach(() => localStorage.clear());
 
 describe("readPreference", () => {

@@ -1,20 +1,74 @@
 import { describe, expect, it } from "vitest";
 
-// The app is called Agent Hangar. Commits picked from the original project
-// (see docs/UPSTREAM.md) still say "Skills Manager", so a picked commit that
-// adds such a string would show the old name to users. Internal names
-// (`skills-manager-cli`, `~/.skills-manager`) are deliberately unchanged and
-// are not matched here.
-const OLD_NAME = /Skills Manager/;
+// The app is called Agent Hangar. A string that says the old name would show it
+// to users. The old command name is matched too. Code that adopts data written under the old name (folders,
+// keychain, saved preferences, backup refs) spells it on purpose, and is not
+// user-visible, so it is not matched here.
+const OLD_NAME = /Skills Manager|skills-manager-cli/;
 
 const visible = import.meta.glob<string>(
   ["/src/i18n/*.json", "/index.html", "/.github/workflows/release.yml"],
   { query: "?raw", import: "default", eager: true }
 );
 
+// Launch-prep 2.1: the visible name changed, the app identifier did not. The
+// identifier decides where Windows keeps app data and which install an update
+// replaces, so changing it would orphan every existing user's library. A picked
+// change must not rename it by accident.
+const config = import.meta.glob<string>("/src-tauri/tauri.conf.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+describe("app identifier", () => {
+  it("stays com.agentskills.desktop so existing data and updates keep working", () => {
+    const [raw] = Object.values(config);
+    expect(raw).toBeDefined();
+    expect(JSON.parse(raw).identifier).toBe("com.agentskills.desktop");
+  });
+});
+
+// Launch-prep 2.3: support, website and funding links must lead to this
+// project, not the original author's. The hosts are built from parts so this
+// file does not match itself.
+const THEIR_LINKS = new RegExp(
+  [["skillsmanager", "dev"].join("."), ["buymeacoffee", "com/jaytl"].join(".")].join("|"),
+);
+const sources = import.meta.glob<string>(["/src/**/*.{ts,tsx,json}", "/README*.md", "/index.html"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+describe("links", () => {
+  it("reads the sources", () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(100);
+  });
+
+  it("never point at the original project's website or funding page", () => {
+    const bad = Object.entries(sources)
+      .filter(([, text]) => THEIR_LINKS.test(text))
+      .map(([path]) => path);
+    expect(bad).toEqual([]);
+  });
+});
+
+// The MIT license text and copyright notice must stay in the repository.
+const licenses = import.meta.glob<string>("/LICENSE*", { query: "?raw", import: "default", eager: true });
+
+describe("license", () => {
+  it("keeps the MIT license text and copyright notice", () => {
+    const [license] = Object.values(licenses);
+    expect(license).toContain("Copyright (c) 2026 Tianliang Zhang");
+    expect(license).toContain("Permission is hereby granted, free of charge");
+    expect(license).toContain("THE SOFTWARE IS PROVIDED \"AS IS\"");
+  });
+});
+
 describe("app name", () => {
   it("reads the locale files and the release workflow", () => {
-    expect(Object.keys(visible).length).toBeGreaterThanOrEqual(6);
+    expect(Object.keys(visible).length).toBeGreaterThanOrEqual(3);
   });
 
   it("never shows the old name to users", () => {

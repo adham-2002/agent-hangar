@@ -1,4 +1,4 @@
-# Reviewing changes to Skills Manager
+# Reviewing changes to Agent Hangar
 
 For anyone reviewing a pull request here, human or AI. Every item below comes
 from a defect we have actually found in this repository; the issue and PR

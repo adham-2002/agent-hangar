@@ -11,7 +11,7 @@ import { APP_REPO_URL } from "../lib/appRepo";
 /** Dismissal flag, same shape as the backup first-run prompt. */
 const PROMPT_SETTING_KEY = "agent_control_setup_prompt";
 
-/** The library skill that teaches an agent to drive Skills Manager. */
+/** The library skill that teaches an agent to drive Agent Hangar. */
 const SKILL_NAME = "agent-hangar";
 /** Its name before the rename; a library that has it needs no prompt either. */
 const LEGACY_SKILL_NAME = "manage-skills";

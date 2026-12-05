@@ -9,6 +9,7 @@ use super::git_command::git_command;
 use super::git_credentials;
 use super::merge::protocol;
 use super::repo_lock::RepoLock;
+use super::sync_metadata;
 
 /// Upper bound for a single network round-trip against the backup remote
 /// (fetch, push, ls-remote): 300s total deadline. Slow-but-moving HTTP
@@ -123,7 +124,7 @@ fn device_email(device_name: &str) -> String {
     }
     let slug = slug.trim_matches('-');
     let slug = if slug.is_empty() { "device" } else { slug };
-    format!("{slug}@skills-manager.local")
+    format!("{slug}@agent-hangar.local")
 }
 
 /// Write the device name into the repo-local git identity (§4.3: device name
@@ -486,19 +487,20 @@ pub(crate) fn commit_all_unlocked(skills_dir: &Path, message: &str) -> Result<()
     Ok(())
 }
 
-/// Delete `refs/skills-manager/*` copies that a mirror / push-all style
+/// Delete `refs/agent-hangar/*` (and the pre-rename `refs/skills-manager/*`) copies that a mirror / push-all style
 /// operation uploaded to the remote (merge-engine design §11-2). The app's
 /// own push never sends them; this cleans up after manual advanced git use.
 /// Local refs under the namespace are functional (conflict pins, recovery
 /// anchors) and stay untouched. Returns the number of remote refs removed.
 pub fn prune_hidden_refs_on_remote(skills_dir: &Path) -> Result<usize> {
     ensure_repo(skills_dir)?;
-    const HIDDEN_PREFIX: &str = "refs/skills-manager/";
+    // Both namespaces: a mirror push can leak either one.
+    const HIDDEN_PREFIXES: [&str; 2] = ["refs/agent-hangar/", "refs/skills-manager/"];
 
     if let Some(url) = raw_remote_url(skills_dir).filter(|u| git2_engine::applies_to(u)) {
         let refs: Vec<String> = git2_engine::ls_remote_refs(&url)?
             .into_iter()
-            .filter(|r| r.starts_with(HIDDEN_PREFIX))
+            .filter(|r| HIDDEN_PREFIXES.iter().any(|p| r.starts_with(p)))
             .collect();
         if refs.is_empty() {
             return Ok(0);
@@ -512,13 +514,13 @@ pub fn prune_hidden_refs_on_remote(skills_dir: &Path) -> Result<usize> {
     let env = remote_credential_env(skills_dir);
     let listed = run_git_env(
         skills_dir,
-        &["ls-remote", "origin", &format!("{HIDDEN_PREFIX}*")],
+        &["ls-remote", "origin", "refs/agent-hangar/*", "refs/skills-manager/*"],
         &env,
     )?;
     let refspecs: Vec<String> = listed
         .lines()
         .filter_map(|line| line.split_whitespace().nth(1))
-        .filter(|r| r.starts_with(HIDDEN_PREFIX))
+        .filter(|r| HIDDEN_PREFIXES.iter().any(|p| r.starts_with(p)))
         .map(|r| format!(":{r}"))
         .collect();
     if refspecs.is_empty() {
@@ -1249,7 +1251,7 @@ fn unused_sibling(skills_dir: &Path, prefix: &str) -> PathBuf {
 
 /// Top-level names in `backup` whose same-named entry in `clone` differs by
 /// anything [`replaceable_content`] counts. The repository itself and app
-/// metadata (`.skills-manager/`, the root `.gitignore`) are the clone's to
+/// metadata (`.agent-hangar/`, the root `.gitignore`) are the clone's to
 /// keep, as before.
 fn diverging_entries(backup: &Path, clone: &Path) -> Result<Vec<std::ffi::OsString>> {
     let mut diverging = Vec::new();
@@ -1257,7 +1259,7 @@ fn diverging_entries(backup: &Path, clone: &Path) -> Result<Vec<std::ffi::OsStri
         let entry = entry?;
         let name = entry.file_name();
         let shown = name.to_string_lossy();
-        if matches!(shown.as_ref(), ".git" | ".skills-manager" | ".gitignore") || is_clutter(&shown) {
+        if matches!(shown.as_ref(), ".git" | ".agent-hangar" | ".skills-manager" | ".gitignore") || is_clutter(&shown) {
             continue;
         }
         // The raw name, as `merge_backup` sees it: a lossy one could miss
@@ -1336,7 +1338,7 @@ enum Held {
 /// `old_git` is already in the fresh clone at `clone`, so deleting `old_git`
 /// loses no history. Tags must match by name and target — snapshot tags are
 /// pushed by name. Any other ref only needs its object present: branches are
-/// named differently in a clone, and `refs/skills-manager/*` pins are never
+/// named differently in a clone, and `refs/agent-hangar/*` pins are never
 /// pushed by design. Reflog-only commits are not considered. Any git failure
 /// answers `false`, so the caller keeps the old history.
 fn history_is_on_remote(old_git: &Path, clone: &Path) -> bool {
@@ -1390,7 +1392,7 @@ fn history_is_on_remote(old_git: &Path, clone: &Path) -> bool {
 }
 
 /// Count distinct top-level directories touched by a `git status --porcelain`
-/// output, skipping dot-entries (`.skills-manager` metadata, `.gitignore`).
+/// output, skipping dot-entries (`.agent-hangar` metadata, `.gitignore`).
 /// This approximates "how many skills have unbacked changes" for the status
 /// copy without needing the DB.
 fn count_changed_top_dirs(porcelain: &str) -> u32 {
@@ -1515,8 +1517,11 @@ pub fn size_report(skills_dir: &Path) -> Result<BackupSizeReport> {
     })
 }
 
-const OVERSIZED_SECTION_BEGIN: &str = "# skills-manager: oversized skills excluded from backup (auto-managed)";
-const OVERSIZED_SECTION_END: &str = "# skills-manager: end oversized skills";
+const OVERSIZED_SECTION_BEGIN: &str = "# agent-hangar: oversized skills excluded from backup (auto-managed)";
+const OVERSIZED_SECTION_END: &str = "# agent-hangar: end oversized skills";
+/// The markers written before the rename; a section under them is replaced, not duplicated.
+const LEGACY_OVERSIZED_SECTION_BEGIN: &str = "# skills-manager: oversized skills excluded from backup (auto-managed)";
+const LEGACY_OVERSIZED_SECTION_END: &str = "# skills-manager: end oversized skills";
 
 /// Escape a repo-relative path for use as a literal gitignore pattern.
 fn gitignore_escape(path: &str) -> String {
@@ -1548,7 +1553,7 @@ pub(crate) fn apply_oversized_exclusions(skills_dir: &Path, limit: u64) -> Resul
         // excluded too (a tracked metadata file pointing at an ignored dir
         // would fail §7 validation on every other device).
         let mut id_by_path = std::collections::HashMap::new();
-        let meta_dir = skills_dir.join(".skills-manager/skills");
+        let meta_dir = sync_metadata::metadata_dir_in(skills_dir).join("skills");
         if meta_dir.is_dir() {
             for entry in std::fs::read_dir(&meta_dir)?.flatten() {
                 if let Ok(raw) = std::fs::read_to_string(entry.path()) {
@@ -1566,7 +1571,11 @@ pub(crate) fn apply_oversized_exclusions(skills_dir: &Path, limit: u64) -> Resul
             }
             lines.push(format!("/{}/", gitignore_escape(&rel)));
             if let Some(id) = id_by_path.get(&rel) {
-                lines.push(format!("/.skills-manager/skills/{}.json", gitignore_escape(id)));
+                let meta_name = sync_metadata::metadata_dir_in(skills_dir)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                lines.push(format!("/{meta_name}/skills/{}.json", gitignore_escape(id)));
             }
             log::info!(
                 "backup size: excluding oversized skill '{rel}' ({} MB) from backup",
@@ -1593,12 +1602,12 @@ fn rewrite_gitignore_section(skills_dir: &Path, section_lines: &[String]) -> Res
     let mut in_section = false;
     let mut had_section = false;
     for line in existing.lines() {
-        if line.trim() == OVERSIZED_SECTION_BEGIN {
+        if line.trim() == OVERSIZED_SECTION_BEGIN || line.trim() == LEGACY_OVERSIZED_SECTION_BEGIN {
             in_section = true;
             had_section = true;
             continue;
         }
-        if line.trim() == OVERSIZED_SECTION_END {
+        if line.trim() == OVERSIZED_SECTION_END || line.trim() == LEGACY_OVERSIZED_SECTION_END {
             in_section = false;
             continue;
         }
@@ -1660,7 +1669,7 @@ pub(crate) fn ensure_files_ref_format(skills_dir: &Path) -> Result<()> {
 /// namespace of THIS repo's working tree. Best-effort; a leftover appears
 /// only when a writer crashed mid-write.
 fn remove_tmp_metadata_files(skills_dir: &Path) {
-    let meta_root = skills_dir.join(".skills-manager");
+    let meta_root = sync_metadata::metadata_dir_in(skills_dir);
     if !meta_root.exists() {
         return;
     }
@@ -1717,7 +1726,7 @@ fn ensure_gitignore(skills_dir: &Path) -> Result<()> {
         ".DS_Store",
         "Thumbs.db",
         "*.tmp",
-        ".skills-manager.lock",
+        ".agent-hangar.lock",
         PYTHON_ARTIFACT_IGNORES[0],
         PYTHON_ARTIFACT_IGNORES[1],
     ];
@@ -2152,9 +2161,9 @@ mod tests {
 
     #[test]
     fn device_email_slugs_name_with_fallback() {
-        assert_eq!(device_email("MacBook Pro"), "macbook-pro@skills-manager.local");
-        assert_eq!(device_email("公司 Windows"), "windows@skills-manager.local");
-        assert_eq!(device_email("公司"), "device@skills-manager.local");
+        assert_eq!(device_email("MacBook Pro"), "macbook-pro@agent-hangar.local");
+        assert_eq!(device_email("公司 Windows"), "windows@agent-hangar.local");
+        assert_eq!(device_email("公司"), "device@agent-hangar.local");
     }
 
     #[test]
@@ -2188,7 +2197,7 @@ mod tests {
         for required in [
             ".DS_Store",
             "Thumbs.db",
-            ".skills-manager.lock",
+            ".agent-hangar.lock",
             "__pycache__/",
             "*.pyc",
         ] {
@@ -2252,7 +2261,7 @@ mod tests {
         assert_eq!(run_git(dir, &["log", "-1", "--format=%an"]).unwrap(), "MacBook Pro");
         assert_eq!(
             run_git(dir, &["config", "--local", "--get", "user.email"]).unwrap(),
-            "macbook-pro@skills-manager.local"
+            "macbook-pro@agent-hangar.local"
         );
 
         // Renaming the device only affects commits made afterwards.
@@ -2304,7 +2313,7 @@ mod tests {
         // metadata file.
         std::fs::create_dir_all(dir.join("huge")).unwrap();
         std::fs::write(dir.join("huge/SKILL.md"), vec![b'x'; 64]).unwrap();
-        let meta_dir = dir.join(".skills-manager/skills");
+        let meta_dir = dir.join(".agent-hangar/skills");
         std::fs::create_dir_all(&meta_dir).unwrap();
         std::fs::write(
             meta_dir.join("skill-huge.json"),
@@ -2316,7 +2325,7 @@ mod tests {
         assert_eq!(excluded, vec!["huge"]);
         let gitignore = std::fs::read_to_string(dir.join(".gitignore")).unwrap();
         assert!(gitignore.contains("/huge/"), "{gitignore}");
-        assert!(gitignore.contains("/.skills-manager/skills/skill-huge.json"), "{gitignore}");
+        assert!(gitignore.contains("/.agent-hangar/skills/skill-huge.json"), "{gitignore}");
         assert!(!gitignore.contains("/grown/"), "tracked skill must not be excluded: {gitignore}");
 
         // Committing keeps the oversized skill (and its metadata) out of the
@@ -2328,7 +2337,7 @@ mod tests {
         run_git_checked(dir, &["add", "-A"]).unwrap();
         run_git_checked(dir, &["commit", "-m", "test"]).unwrap();
         assert!(run_git(dir, &["cat-file", "-e", "HEAD:huge/SKILL.md"]).is_err());
-        assert!(run_git(dir, &["cat-file", "-e", "HEAD:.skills-manager/skills/skill-huge.json"]).is_err());
+        assert!(run_git(dir, &["cat-file", "-e", "HEAD:.agent-hangar/skills/skill-huge.json"]).is_err());
         run_git(dir, &["cat-file", "-e", "HEAD:grown/data.bin"]).unwrap();
         // Local files are untouched.
         assert!(dir.join("huge/SKILL.md").exists());
@@ -2371,7 +2380,7 @@ mod tests {
         init_repo_unlocked(dir, "Device A").unwrap();
         let body = run_git(dir, &["log", "-1", "--format=%B"]).unwrap();
         assert!(protocol::has_protocol_trailer(&body), "init: {body}");
-        run_git(dir, &["cat-file", "-e", "HEAD:.skills-manager/protocol.json"]).unwrap();
+        run_git(dir, &["cat-file", "-e", "HEAD:.agent-hangar/protocol.json"]).unwrap();
 
         // A pre-protocol snapshot: simulate by committing a tree with the
         // marker removed, tagging it, then restoring it.
@@ -2387,7 +2396,7 @@ mod tests {
         assert!(safety.starts_with("sm-v-"));
         let body = run_git(dir, &["log", "-1", "--format=%B"]).unwrap();
         assert!(protocol::has_protocol_trailer(&body), "restore: {body}");
-        run_git(dir, &["cat-file", "-e", "HEAD:.skills-manager/protocol.json"]).unwrap();
+        run_git(dir, &["cat-file", "-e", "HEAD:.agent-hangar/protocol.json"]).unwrap();
     }
 
     #[test]
@@ -2421,13 +2430,13 @@ mod tests {
         // A protocol-era commit follows.
         std::fs::write(dir.join("skill-a/SKILL.md"), "v2").unwrap();
         commit_all_unlocked(dir, "backup").unwrap();
-        run_git(dir, &["cat-file", "-e", "HEAD:.skills-manager/protocol.json"]).unwrap();
+        run_git(dir, &["cat-file", "-e", "HEAD:.agent-hangar/protocol.json"]).unwrap();
 
         // Restoring the pre-protocol snapshot must not resurrect a
         // marker-less tree: the restore commit re-adds protocol.json (sticky).
         restore_snapshot_version_unlocked(dir, &old_tag).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("skill-a/SKILL.md")).unwrap(), "v1");
-        run_git(dir, &["cat-file", "-e", "HEAD:.skills-manager/protocol.json"]).unwrap();
+        run_git(dir, &["cat-file", "-e", "HEAD:.agent-hangar/protocol.json"]).unwrap();
         let body = run_git(dir, &["log", "-1", "--format=%B"]).unwrap();
         assert!(protocol::has_protocol_trailer(&body), "restore: {body}");
     }
@@ -2513,7 +2522,7 @@ mod tests {
 
     #[test]
     fn count_changed_top_dirs_skips_metadata_and_root_dotfiles() {
-        let porcelain = " M .skills-manager/skills/x.json\n M .gitignore\n";
+        let porcelain = " M .agent-hangar/skills/x.json\n M .gitignore\n";
         assert_eq!(count_changed_top_dirs(porcelain), 0);
     }
 
@@ -2808,25 +2817,25 @@ mod tests {
         // plus a functional local ref that must survive.
         run_git_checked(
             &work,
-            &["update-ref", "refs/skills-manager/conflict/skill-x", "HEAD"],
+            &["update-ref", "refs/agent-hangar/conflict/skill-x", "HEAD"],
         )
         .unwrap();
-        run_git_checked(&work, &["update-ref", "refs/skills-manager/pre-merge", "HEAD"]).unwrap();
+        run_git_checked(&work, &["update-ref", "refs/agent-hangar/pre-merge", "HEAD"]).unwrap();
         run_git_checked(
             &work,
-            &["push", "origin", "refs/skills-manager/conflict/skill-x", "refs/skills-manager/pre-merge"],
+            &["push", "origin", "refs/agent-hangar/conflict/skill-x", "refs/agent-hangar/pre-merge"],
         )
         .unwrap();
-        let leaked = run_git(&work, &["ls-remote", "origin", "refs/skills-manager/*"]).unwrap();
+        let leaked = run_git(&work, &["ls-remote", "origin", "refs/agent-hangar/*"]).unwrap();
         assert_eq!(leaked.lines().count(), 2, "setup: refs must be on the remote");
 
         let removed = prune_hidden_refs_on_remote(&work).unwrap();
         assert_eq!(removed, 2);
-        let after = run_git(&work, &["ls-remote", "origin", "refs/skills-manager/*"]).unwrap();
+        let after = run_git(&work, &["ls-remote", "origin", "refs/agent-hangar/*"]).unwrap();
         assert!(after.trim().is_empty(), "remote hidden refs must be gone: {after}");
         // Branch and local functional refs are untouched.
-        run_git(&work, &["rev-parse", "refs/skills-manager/conflict/skill-x"]).unwrap();
-        run_git(&work, &["rev-parse", "refs/skills-manager/pre-merge"]).unwrap();
+        run_git(&work, &["rev-parse", "refs/agent-hangar/conflict/skill-x"]).unwrap();
+        run_git(&work, &["rev-parse", "refs/agent-hangar/pre-merge"]).unwrap();
         let heads = run_git(&work, &["ls-remote", "--heads", "origin"]).unwrap();
         assert!(heads.contains("refs/heads/main"));
 
@@ -3048,7 +3057,7 @@ mod tests {
                 ("identical-skill/SKILL.md", "same\n"),
                 ("identical-skill/r\u{e9}sum\u{e9}.md", "cv\n"),
                 ("remote-skill/SKILL.md", "theirs\n"),
-                (".skills-manager/protocol.json", "{\"from\":\"remote\"}\n"),
+                (".agent-hangar/protocol.json", "{\"from\":\"remote\"}\n"),
                 (".gitignore", "remote-only-rule/\n"),
             ],
         );
@@ -3060,7 +3069,7 @@ mod tests {
         write_file(&skills.join("identical-skill/re\u{301}sume\u{301}.md"), "cv\n");
         write_file(&skills.join("local-only-skill/SKILL.md"), "mine\n");
         // App metadata differs on every machine; the remote's copy wins.
-        write_file(&skills.join(".skills-manager/protocol.json"), "{\"from\":\"local\"}\n");
+        write_file(&skills.join(".agent-hangar/protocol.json"), "{\"from\":\"local\"}\n");
         write_file(&skills.join(".gitignore"), "local-only-rule/\n");
 
         clone_into_unlocked(&skills, remote.to_str().unwrap(), &[]).unwrap();
@@ -3074,7 +3083,7 @@ mod tests {
         assert_eq!(read_normalized(&skills.join("remote-skill/SKILL.md")), "theirs\n");
         assert_eq!(read_normalized(&skills.join("local-only-skill/SKILL.md")), "mine\n");
         assert_eq!(
-            read_normalized(&skills.join(".skills-manager/protocol.json")),
+            read_normalized(&skills.join(".agent-hangar/protocol.json")),
             "{\"from\":\"remote\"}\n"
         );
         assert!(siblings_named(&skills, "skills-backup-before-clone").is_empty());
@@ -3425,7 +3434,7 @@ mod tests {
         let skills = tmp.path().join("skills");
         git_ok(tmp.path(), &["clone", remote.to_str().unwrap(), skills.to_str().unwrap()]);
         // A local-only pin ref (never pushed by design) on a pushed commit.
-        git_ok(&skills, &["update-ref", "refs/skills-manager/pin", "HEAD"]);
+        git_ok(&skills, &["update-ref", "refs/agent-hangar/pin", "HEAD"]);
 
         let reported = reclone_from_remote_unlocked(&skills, remote.to_str().unwrap(), &[]).unwrap().kept_git;
 

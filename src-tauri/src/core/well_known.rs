@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::io::{Cursor, Read};
 use std::path::{Component, Path, PathBuf};
 
-pub const TEMP_DIR_PREFIX: &str = "skills-manager-well-known-";
+pub const TEMP_DIR_PREFIX: &str = "agent-hangar-well-known-";
 
 const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES: u64 = 100 * 1024 * 1024;
@@ -132,7 +132,7 @@ pub fn cleanup_temp(temp_dir: &Path) {
 /// carries no digest, so the connection is all that vouches for its content.
 fn site_client(proxy_url: Option<&str>) -> Result<Client> {
     let mut builder = Client::builder()
-        .user_agent("skills-manager")
+        .user_agent("agent-hangar")
         .timeout(std::time::Duration::from_secs(30))
         .https_only(true);
     if let Some(proxy) = proxy_url.filter(|s| !s.is_empty()) {

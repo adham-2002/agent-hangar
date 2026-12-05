@@ -24,6 +24,8 @@ const api = vi.hoisted(() => ({
   exportSkillToProject: vi.fn(),
   getAgentMemory: vi.fn(),
   checkPresetQuality: vi.fn(),
+  findDuplicateSkills: vi.fn(),
+  trashDuplicateCopy: vi.fn(),
 }));
 const app = vi.hoisted(() => ({
   refreshManagedSkills: vi.fn(),
@@ -92,10 +94,11 @@ beforeEach(() => {
   app.skills = [skill("used"), skill("idle")];
   app.tools = [claude];
   api.listPlugins.mockResolvedValue([]);
+  api.findDuplicateSkills.mockResolvedValue([]);
   api.getContextCosts.mockResolvedValue({
     skills: [
-      { id: "used", cost: { always_on: 60, on_invoke: 2000 } },
-      { id: "idle", cost: { always_on: 140, on_invoke: 5000 } },
+      { id: "used", cost: { always_on: 60, on_invoke: 2000 }, truncated: false },
+      { id: "idle", cost: { always_on: 140, on_invoke: 5000 }, truncated: false },
     ],
     plugins: [],
   });
@@ -135,7 +138,44 @@ describe("Insights", () => {
   it("shows each agent's context budget", async () => {
     const c = await render();
     expect(c.textContent).toContain("Claude Code");
-    expect(c.textContent).toContain("insights.budget.total:200");
+    expect(c.textContent).toContain("insights.budget.summary:200");
+  });
+
+  it("says the listing fits when the agent is under its budget", async () => {
+    const c = await render();
+    const line = c.querySelector('[data-testid="listing-budget-claude_code"]')!;
+    expect(line.textContent).toContain("insights.budget.within");
+    expect(line.textContent).not.toContain("insights.budget.over");
+    expect(c.textContent).not.toContain("insights.budget.truncated");
+  });
+
+  it("warns in red when the listing is over the agent's budget", async () => {
+    api.getContextCosts.mockResolvedValue({
+      skills: [
+        { id: "used", cost: { always_on: 7000, on_invoke: 2000 }, truncated: false },
+        { id: "idle", cost: { always_on: 6000, on_invoke: 5000 }, truncated: false },
+      ],
+      plugins: [],
+    });
+    const c = await render();
+    const line = c.querySelector('[data-testid="listing-budget-claude_code"]')!;
+    expect(line.textContent).toContain("insights.budget.over");
+    expect(line.querySelector("p")!.className).toContain("text-red-600");
+    expect(line.querySelector('[role="meter"]')!.getAttribute("aria-valuenow")).toBe("10000");
+  });
+
+  it("marks a skill whose description is cut", async () => {
+    api.getContextCosts.mockResolvedValue({
+      skills: [
+        { id: "used", cost: { always_on: 60, on_invoke: 2000 }, truncated: true },
+        { id: "idle", cost: { always_on: 140, on_invoke: 5000 }, truncated: false },
+      ],
+      plugins: [],
+    });
+    const c = await render();
+    expect(c.textContent).toContain("insights.budget.truncated");
+    // Claude Code's card starts open, so its rows are already listed.
+    expect(c.textContent).toContain("insights.budget.cut");
   });
 
   it("lists the idle skill as unused and the used one as most used", async () => {

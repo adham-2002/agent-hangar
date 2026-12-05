@@ -12,6 +12,7 @@ const item = (id: string, alwaysOn: number): BudgetItem => ({
   onInvoke: 0,
   exact: false,
   usage: null,
+  truncated: false,
 });
 
 const preset = (id: string, total: number, clashes = 0): PresetBudget =>

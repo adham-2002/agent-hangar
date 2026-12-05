@@ -634,20 +634,90 @@ pub fn remove_target(target: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Symlinks a copy-mode deploy left out, reported to the user.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SkippedLinks {
+    /// The deployed folder the links were left out of.
+    pub target: String,
+    /// Each skipped link, relative to the skill folder, `/`-separated.
+    pub items: Vec<String>,
+}
+
+type SkippedLinksNotifier = Box<dyn Fn(SkippedLinks) + Send + Sync>;
+static SKIPPED_LINKS_NOTIFIER: std::sync::OnceLock<SkippedLinksNotifier> =
+    std::sync::OnceLock::new();
+
+/// Registers how skipped links reach the user (the app emits an event that
+/// shows a toast; the CLI prints a warning). Without one they are only logged.
+pub fn set_skipped_links_notifier(notify: impl Fn(SkippedLinks) + Send + Sync + 'static) {
+    let _ = SKIPPED_LINKS_NOTIFIER.set(Box::new(notify));
+}
+
+/// Copies a skill folder for copy-mode deploys and tells the user about any
+/// symlink it left out.
+///
+/// Symlinks are skipped, not followed. Decision (launch-prep 1.3):
+/// - Following a link copies whatever it points at, which can be outside the
+///   skill (a home folder, a key file) into an agent's folder, and a link
+///   loop would never finish.
+/// - The skill's content hash and file list (`content_hash`) do not follow
+///   links either, so a followed link's content would be invisible to update
+///   checks and the freshness check.
+/// - Before this, a directory link made `std::fs::copy` fail and the whole
+///   deploy failed. Skipping keeps the deploy working and says what is missing.
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
-    std::fs::create_dir_all(dst)?;
+    let skipped = copy_dir_skipping_links(src, dst)?;
+    if !skipped.is_empty() {
+        log::warn!(
+            "copy deploy {:?} -> {:?} skipped {} symlink(s): {}",
+            src,
+            dst,
+            skipped.len(),
+            skipped.join(", ")
+        );
+        if let Some(notify) = SKIPPED_LINKS_NOTIFIER.get() {
+            notify(SkippedLinks {
+                target: dst.display().to_string(),
+                items: skipped,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// The copy itself; returns the skipped symlinks relative to `src`.
+fn copy_dir_skipping_links(src: &Path, dst: &Path) -> Result<Vec<String>> {
+    let mut skipped = Vec::new();
+    copy_dir_inner(src, dst, "", &mut skipped)?;
+    Ok(skipped)
+}
+
+fn copy_dir_inner(src: &Path, dst: &Path, rel: &str, skipped: &mut Vec<String>) -> Result<()> {
+    std::fs::create_dir_all(dst)
+        .with_context(|| format!("Failed to create directory {:?}", dst))?;
     for entry in std::fs::read_dir(src)? {
         let entry = entry?;
+        // `file_type` does not follow links, so a link (or a Windows junction,
+        // which std reports as a symlink) is seen as itself here.
         let ft = entry.file_type()?;
-        let dest_path = dst.join(entry.file_name());
-        if ft.is_dir() {
-            let name = entry.file_name();
+        let name = entry.file_name();
+        let entry_rel = if rel.is_empty() {
+            name.to_string_lossy().into_owned()
+        } else {
+            format!("{rel}/{}", name.to_string_lossy())
+        };
+        let dest_path = dst.join(&name);
+        if ft.is_symlink() {
+            skipped.push(entry_rel);
+        } else if ft.is_dir() {
             if name == ".git" {
                 continue;
             }
-            copy_dir_recursive(&entry.path(), &dest_path)?;
+            copy_dir_inner(&entry.path(), &dest_path, &entry_rel, skipped)?;
         } else {
-            std::fs::copy(entry.path(), &dest_path)?;
+            std::fs::copy(entry.path(), &dest_path).with_context(|| {
+                format!("Failed to copy {:?} to {:?}", entry.path(), dest_path)
+            })?;
         }
     }
     Ok(())
@@ -1156,6 +1226,94 @@ mod tests {
         assert!(!dst.join(".git").exists());
         assert!(dst.join("subdir/file.md").exists());
         assert!(dst.join("root.md").exists());
+    }
+
+    /// A directory link, which used to fail the whole copy, is skipped and
+    /// reported; regular files and folders around it are still copied.
+    #[test]
+    fn copy_dir_recursive_skips_and_reports_directory_links() {
+        let tmp = tempdir().unwrap();
+        let outside = tmp.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.txt"), "outside").unwrap();
+
+        let src = tmp.path().join("src");
+        fs::create_dir_all(src.join("references")).unwrap();
+        fs::write(src.join("SKILL.md"), "# Skill").unwrap();
+        fs::write(src.join("references/notes.md"), "notes").unwrap();
+        // A junction needs no privilege on Windows; std reports it as a symlink.
+        #[cfg(windows)]
+        junction::create(&outside, src.join("references/linked")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, src.join("references/linked")).unwrap();
+
+        let dst = tmp.path().join("dst");
+        let skipped = copy_dir_skipping_links(&src, &dst).unwrap();
+
+        assert_eq!(skipped, vec!["references/linked".to_string()]);
+        assert_eq!(fs::read_to_string(dst.join("SKILL.md")).unwrap(), "# Skill");
+        assert_eq!(fs::read_to_string(dst.join("references/notes.md")).unwrap(), "notes");
+        assert!(!dst.join("references/linked").exists());
+        assert!(fs::symlink_metadata(dst.join("references/linked")).is_err());
+        // The deploy entry point succeeds on the same tree.
+        let dst2 = tmp.path().join("dst2");
+        sync_skill(&src, &dst2, SyncMode::Copy, ReplacePolicy::NoClobber).unwrap();
+        assert!(dst2.join("references/notes.md").exists());
+    }
+
+    /// The copy tells the registered notifier (the app's toast event, the
+    /// CLI's warning) which links it left out of which folder.
+    #[test]
+    fn copy_dir_recursive_notifies_about_skipped_links() {
+        static SEEN: std::sync::Mutex<Vec<SkippedLinks>> = std::sync::Mutex::new(Vec::new());
+        set_skipped_links_notifier(|skipped| {
+            SEEN.lock().unwrap_or_else(|e| e.into_inner()).push(skipped)
+        });
+
+        let tmp = tempdir().unwrap();
+        let outside = tmp.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        let src = tmp.path().join("src");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("SKILL.md"), "# Skill").unwrap();
+        #[cfg(windows)]
+        junction::create(&outside, src.join("assets")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, src.join("assets")).unwrap();
+
+        let dst = tmp.path().join("dst");
+        copy_dir_recursive(&src, &dst).unwrap();
+
+        let target = dst.display().to_string();
+        let seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+        let ours: Vec<_> = seen.iter().filter(|s| s.target == target).collect();
+        assert_eq!(ours.len(), 1);
+        assert_eq!(ours[0].items, vec!["assets".to_string()]);
+    }
+
+    /// A file link is skipped too, rather than copying what it points at.
+    #[test]
+    fn copy_dir_recursive_skips_file_links() {
+        let tmp = tempdir().unwrap();
+        let outside = tmp.path().join("secret.txt");
+        fs::write(&outside, "outside").unwrap();
+        let src = tmp.path().join("src");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("SKILL.md"), "# Skill").unwrap();
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(&outside, src.join("key.txt")).is_ok();
+        // Needs Developer Mode or admin on Windows; nothing to check without it.
+        #[cfg(windows)]
+        let made = std::os::windows::fs::symlink_file(&outside, src.join("key.txt")).is_ok();
+        if !made {
+            return;
+        }
+
+        let dst = tmp.path().join("dst");
+        let skipped = copy_dir_skipping_links(&src, &dst).unwrap();
+        assert_eq!(skipped, vec!["key.txt".to_string()]);
+        assert!(!dst.join("key.txt").exists());
+        assert!(dst.join("SKILL.md").exists());
     }
 
     // ── ensure_dst_not_inside_src ──

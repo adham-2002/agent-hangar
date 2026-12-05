@@ -131,7 +131,7 @@ impl Device {
                 branch: None,
             },
         };
-        let meta_dir = self.skills.join(".skills-manager/skills");
+        let meta_dir = self.skills.join(".agent-hangar/skills");
         std::fs::create_dir_all(&meta_dir).unwrap();
         std::fs::write(
             meta_dir.join(format!("{id}.json")),
@@ -139,8 +139,8 @@ impl Device {
         )
         .unwrap();
         std::fs::write(
-            self.skills.join(".skills-manager/schema.json"),
-            b"{\n  \"schema_version\": 1,\n  \"app_min_version\": \"2.0.0\",\n  \"created_by\": \"skills-manager\"\n}\n",
+            self.skills.join(".agent-hangar/schema.json"),
+            b"{\n  \"schema_version\": 1,\n  \"app_min_version\": \"2.0.0\",\n  \"created_by\": \"agent-hangar\"\n}\n",
         )
         .unwrap();
     }
@@ -150,7 +150,7 @@ impl Device {
         if dir.exists() {
             std::fs::remove_dir_all(dir).unwrap();
         }
-        let meta = self.skills.join(format!(".skills-manager/skills/{id}.json"));
+        let meta = self.skills.join(format!(".agent-hangar/skills/{id}.json"));
         if meta.exists() {
             std::fs::remove_file(meta).unwrap();
         }
@@ -200,7 +200,7 @@ impl Device {
 
     fn meta_of(&self, id: &str) -> Option<SkillMetaFile> {
         let raw = std::fs::read_to_string(
-            self.skills.join(format!(".skills-manager/skills/{id}.json")),
+            self.skills.join(format!(".agent-hangar/skills/{id}.json")),
         )
         .ok()?;
         serde_json::from_str(&raw).ok()
@@ -262,7 +262,7 @@ fn content_edit_plus_rename_compose_and_both_directions_converge() {
 
 // ── per-device plugin lists (core/plugin_backup.rs) ──
 
-/// Each computer writes only its own `.skills-manager/plugins-<id>.json`.
+/// Each computer writes only its own `.agent-hangar/plugins-<id>.json`.
 /// After both have synced, both must hold both files: the plugin set of one
 /// computer can never overwrite another's.
 #[test]
@@ -271,7 +271,7 @@ fn per_device_plugin_lists_both_survive_a_two_way_sync() {
     let (a, b) = seeded_pair(&env);
     let list = |dev: &Device, id: &str, plugin: &str| {
         std::fs::write(
-            dev.skills.join(format!(".skills-manager/plugins-{id}.json")),
+            dev.skills.join(format!(".agent-hangar/plugins-{id}.json")),
             format!(
                 r#"{{"schema_version": 1, "device_id": "{id}", "device_name": "{id}", "marketplaces": [], "plugins": [{{"id": "{plugin}", "enabled": true}}]}}"#
             ),
@@ -289,8 +289,8 @@ fn per_device_plugin_lists_both_survive_a_two_way_sync() {
     b.commit("plugins on B");
     let summary = b.pull();
     assert!(summary.new_conflicts.is_empty(), "{summary:?}");
-    assert!(b.skills.join(".skills-manager/plugins-dev-a.json").is_file());
-    assert!(b.skills.join(".skills-manager/plugins-dev-b.json").is_file());
+    assert!(b.skills.join(".agent-hangar/plugins-dev-a.json").is_file());
+    assert!(b.skills.join(".agent-hangar/plugins-dev-b.json").is_file());
     b.push();
 
     // A changes its own list while B's arrives: still no conflict, both kept.
@@ -299,9 +299,9 @@ fn per_device_plugin_lists_both_survive_a_two_way_sync() {
     a.commit("plugins on A again");
     let summary = a.pull();
     assert!(summary.new_conflicts.is_empty(), "{summary:?}");
-    let own = std::fs::read_to_string(a.skills.join(".skills-manager/plugins-dev-a.json")).unwrap();
+    let own = std::fs::read_to_string(a.skills.join(".agent-hangar/plugins-dev-a.json")).unwrap();
     assert!(own.contains("code-review@official"), "A's newer list is kept");
-    assert!(a.skills.join(".skills-manager/plugins-dev-b.json").is_file(), "B's list arrived");
+    assert!(a.skills.join(".agent-hangar/plugins-dev-b.json").is_file(), "B's list arrived");
 }
 
 // ── line endings (core.autocrlf) ──
@@ -321,7 +321,7 @@ fn line_ending_only_changes_before_a_merge_do_not_abort_the_sync() {
     git(&b.skills, &["config", "core.autocrlf", "true"]);
     git(&b.skills, &["rm", "-r", "-q", "--cached", "."]);
     git(&b.skills, &["reset", "-q", "--hard"]);
-    let schema = std::fs::read(b.skills.join(".skills-manager/schema.json")).unwrap();
+    let schema = std::fs::read(b.skills.join(".agent-hangar/schema.json")).unwrap();
     assert!(
         schema.windows(2).any(|w| w == b"\r\n"),
         "metadata is checked out in CRLF"
@@ -361,7 +361,7 @@ fn true_conflict_keeps_ours_declares_trailer_and_pins_theirs() {
     assert_eq!(summary.kept_local, vec!["skill-1"]);
     assert_eq!(summary.pending_total, 1);
     let head_msg = a.head_message();
-    assert!(head_msg.contains("Skills-Manager-Conflicts: skill-1"), "{head_msg}");
+    assert!(head_msg.contains("Agent-Hangar-Conflicts: skill-1"), "{head_msg}");
     assert!(protocol::has_protocol_trailer(&head_msg));
 
     // The theirs version is pinned via the durable ref and the projection.
@@ -411,7 +411,7 @@ fn resolve_keep_local_closes_pending_across_devices() {
         .unwrap();
     assert!(safety.starts_with("sm-v-"));
     assert_eq!(a.skill_md("alpha"), "edited on A");
-    assert!(a.head_message().contains("Skills-Manager-Resolved: skill-1"));
+    assert!(a.head_message().contains("Agent-Hangar-Resolved: skill-1"));
     assert!(a.store.list_pending_conflicts().unwrap().is_empty());
     let repo = git2::Repository::open(&a.skills).unwrap();
     assert!(pending::ref_target(&repo, &conflict_ref("skill-1")).is_none());
@@ -513,7 +513,7 @@ fn resolve_keep_both_duplicates_under_device_suffix() {
         "edited on B"
     );
     // The duplicate has its own metadata with a fresh id.
-    let meta_dir = a.skills.join(".skills-manager/skills");
+    let meta_dir = a.skills.join(".agent-hangar/skills");
     let metas: Vec<SkillMetaFile> = std::fs::read_dir(&meta_dir)
         .unwrap()
         .flatten()
@@ -711,7 +711,7 @@ fn legacy_dirt_does_not_brick_the_merge() {
     // temp files before committing and would defeat the scenario.
     b.activate();
     std::fs::write(
-        b.skills.join(".skills-manager/skills/skill-1.json.tmp.0000-dead-beef"),
+        b.skills.join(".agent-hangar/skills/skill-1.json.tmp.0000-dead-beef"),
         "partial write leftover",
     )
     .unwrap();
@@ -720,7 +720,7 @@ fn legacy_dirt_does_not_brick_the_merge() {
     git(&b.skills, &[
         "commit",
         "-m",
-        "backup: edit + leaked tmp file\n\nSkills-Manager-Protocol: 2",
+        "backup: edit + leaked tmp file\n\nAgent-Hangar-Protocol: 2",
     ]);
     b.reindex();
     b.push();
@@ -756,7 +756,7 @@ fn commit_never_picks_up_tmp_metadata_leftovers() {
     let a = env.device_a();
     a.write_skill("skill-1", "alpha", "base");
     std::fs::write(
-        a.skills.join(".skills-manager/skills/skill-1.json.tmp.0000-dead-beef"),
+        a.skills.join(".agent-hangar/skills/skill-1.json.tmp.0000-dead-beef"),
         "leftover",
     )
     .unwrap();
@@ -766,7 +766,7 @@ fn commit_never_picks_up_tmp_metadata_leftovers() {
     // The leftover is gone from disk too, not just unstaged.
     assert!(!a
         .skills
-        .join(".skills-manager/skills/skill-1.json.tmp.0000-dead-beef")
+        .join(".agent-hangar/skills/skill-1.json.tmp.0000-dead-beef")
         .exists());
 }
 
@@ -915,17 +915,17 @@ fn heal_rewrites_stale_conflict_ref_after_re_declaration() {
     let p1 = mk_side("side1", "theirs v1");
     git(&a.skills, &[
         "merge", "--no-ff", "-s", "ours",
-        "-m", "sync: merge\n\nSkills-Manager-Protocol: 2\nSkills-Manager-Conflicts: skill-1",
+        "-m", "sync: merge\n\nAgent-Hangar-Protocol: 2\nAgent-Hangar-Conflicts: skill-1",
         "side1",
     ]);
     git(&a.skills, &[
         "commit", "--allow-empty",
-        "-m", "resolve\n\nSkills-Manager-Protocol: 2\nSkills-Manager-Resolved: skill-1",
+        "-m", "resolve\n\nAgent-Hangar-Protocol: 2\nAgent-Hangar-Resolved: skill-1",
     ]);
     let p2 = mk_side("side2", "theirs v2");
     git(&a.skills, &[
         "merge", "--no-ff", "-s", "ours",
-        "-m", "sync: merge\n\nSkills-Manager-Protocol: 2\nSkills-Manager-Conflicts: skill-1",
+        "-m", "sync: merge\n\nAgent-Hangar-Protocol: 2\nAgent-Hangar-Conflicts: skill-1",
         "side2",
     ]);
 
@@ -1021,7 +1021,7 @@ fn old_client_plain_write_passes_with_warning() {
     b.activate();
     std::fs::write(b.skills.join("alpha/SKILL.md"), "raw git edit").unwrap();
     std::fs::write(
-        b.skills.join(".skills-manager/skills/skill-1.json.tmp.0000-dead-beef"),
+        b.skills.join(".agent-hangar/skills/skill-1.json.tmp.0000-dead-beef"),
         "leftover",
     )
     .unwrap();
@@ -1075,7 +1075,7 @@ fn legacy_remote_without_protocol_falls_back_to_system_merge() {
     // B strips protocol.json entirely (a repo written only by pre-3d
     // clients) and adds a change.
     b.activate();
-    std::fs::remove_file(b.skills.join(".skills-manager/protocol.json")).unwrap();
+    std::fs::remove_file(b.skills.join(".agent-hangar/protocol.json")).unwrap();
     std::fs::write(b.skills.join("legacy-note.md"), "from legacy client").unwrap();
     git(&b.skills, &["add", "-A"]);
     git(&b.skills, &["commit", "-m", "legacy write"]);

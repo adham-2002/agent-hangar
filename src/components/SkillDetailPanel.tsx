@@ -9,6 +9,7 @@ import {
   Globe,
   Loader2,
   Pencil,
+  ArrowLeft,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "../utils";
@@ -18,10 +19,12 @@ import {
   getSkillDocument,
   getSourceSkillDocument,
   getSkillSourceDiff,
+  readSkillFile,
   type ManagedSkill,
   type Preset,
   type Project,
   type SkillDocument,
+  type SkillFileContent,
   type SkillFinding,
   type SourceSkillDocument,
   type SkillSourceDiff,
@@ -35,6 +38,18 @@ import { AgentToggleSection, type AgentToggleItem } from "./AgentToggleSection";
 import { SkillProjectsSection } from "./SkillProjectsSection";
 import { SyncDots } from "./SyncDots";
 import { SkillFindings } from "./SkillFindings";
+import { resolveRelativePath } from "../lib/relativeLink";
+
+/**
+ * A file opened from a relative link in SKILL.md. `result` is undefined while
+ * loading and null when the file cannot be read (missing, outside the skill).
+ */
+interface OpenSkillFile {
+  path: string;
+  result: SkillFileContent | null | undefined;
+}
+
+const MARKDOWN_FILE = /\.(md|markdown|mdx)$/i;
 
 interface Props {
   skill: ManagedSkill | null;
@@ -142,6 +157,8 @@ function SkillDetailPanelContent({
   const localRequestIdRef = useRef(0);
   const sourceRequestIdRef = useRef(0);
   const diffRequestedRef = useRef(false);
+  const [openFile, setOpenFile] = useState<OpenSkillFile | null>(null);
+  const fileRequestIdRef = useRef(0);
   const skillId = skill.id;
   const supportsSourceDiff =
     skill.source_type === "git"
@@ -247,6 +264,32 @@ function SkillDetailPanelContent({
     { label: t("mySkills.sourceSubpath"), value: skill.source_subpath },
     { label: t("mySkills.sourceRevision"), value: skill.source_revision },
   ].filter((item) => Boolean(item.value));
+
+  // A relative link resolves against the folder of the document it appears
+  // in. One that climbs out of the skill is shown as not found; the backend
+  // only reads files listed inside the skill folder either way.
+  const openRelativeLink = (fromFile: string) => (path: string) => {
+    fileRequestIdRef.current += 1;
+    const requestId = fileRequestIdRef.current;
+    const resolved = resolveRelativePath(fromFile, path);
+    if (!resolved) {
+      setOpenFile({ path, result: null });
+      return;
+    }
+    setOpenFile({ path: resolved, result: undefined });
+    readSkillFile(skillId, resolved)
+      .then((result) => {
+        if (requestId === fileRequestIdRef.current) setOpenFile({ path: resolved, result });
+      })
+      .catch(() => {
+        if (requestId === fileRequestIdRef.current) setOpenFile({ path: resolved, result: null });
+      });
+  };
+
+  const closeOpenFile = () => {
+    fileRequestIdRef.current += 1;
+    setOpenFile(null);
+  };
 
   const activeDoc = doc?.skill_id === skill.id ? doc : null;
   const activeSourceDoc = sourceDoc?.skill_id === skill.id ? sourceDoc : null;
@@ -428,7 +471,10 @@ function SkillDetailPanelContent({
             <button
               key={tab}
               type="button"
-              onClick={() => setContentTab(tab)}
+              onClick={() => {
+                closeOpenFile();
+                setContentTab(tab);
+              }}
               className={cn(
                 "rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors",
                 contentTab === tab
@@ -472,11 +518,73 @@ function SkillDetailPanelContent({
         ) : (
           <div className="mt-12 text-center text-[13px] text-muted">{t("mySkills.sourceDiffUnavailable")}</div>
         )
+      ) : activeDoc && openFile ? (
+        <SkillFileViewer file={openFile} onBack={closeOpenFile} onRelativeLink={openRelativeLink} />
       ) : activeDoc ? (
-        <SkillMarkdown content={activeDoc.content} />
+        <SkillMarkdown content={activeDoc.content} onRelativeLink={openRelativeLink(activeDoc.filename)} />
       ) : (
         <div className="mt-12 text-center text-[13px] text-muted">{t("common.documentMissing")}</div>
       )}
     </DetailSheet>
+  );
+}
+
+/** Shows one skill file opened from a relative link, with a way back to SKILL.md. */
+function SkillFileViewer({
+  file,
+  onBack,
+  onRelativeLink,
+}: {
+  file: OpenSkillFile;
+  onBack: () => void;
+  onRelativeLink: (fromFile: string) => (path: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { path, result } = file;
+
+  let body: React.ReactNode;
+  if (result === undefined) {
+    body = <div className="mt-12 text-center text-[13px] text-muted">{t("common.loading")}</div>;
+  } else if (result === null) {
+    body = (
+      <div className="mt-12 text-center text-[13px] text-muted">
+        {t("mySkills.fileViewer.notFound", { path })}
+      </div>
+    );
+  } else if (result.content_kind !== "text" || result.text === null) {
+    body = (
+      <div className="mt-12 text-center text-[13px] text-muted">
+        {result.content_kind === "too_large"
+          ? t("mySkills.fileViewer.tooLarge")
+          : t("mySkills.fileViewer.binary")}
+      </div>
+    );
+  } else if (MARKDOWN_FILE.test(path)) {
+    body = <SkillMarkdown content={result.text} onRelativeLink={onRelativeLink(path)} />;
+  } else {
+    body = (
+      <pre className="overflow-x-auto whitespace-pre rounded-lg border border-border-subtle bg-surface p-4 font-mono text-[12px] leading-5 text-secondary">
+        {result.text}
+      </pre>
+    );
+  }
+
+  return (
+    <div data-testid="skill-file-viewer">
+      <div className="mb-4 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 rounded-full bg-surface-hover px-3 py-1.5 text-[12px] font-medium text-muted transition-colors hover:text-secondary"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {t("mySkills.fileViewer.back")}
+        </button>
+        <span className="truncate font-mono text-[12px] text-muted" title={path}>
+          {path}
+        </span>
+      </div>
+      {body}
+    </div>
   );
 }

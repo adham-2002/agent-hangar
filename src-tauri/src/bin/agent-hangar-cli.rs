@@ -17,8 +17,8 @@ use clap::{Args, Parser, Subcommand};
 use serde::Serialize;
 
 #[derive(Parser, Debug)]
-#[command(name = "skills-manager-cli")]
-#[command(about = "Shared-core CLI for skills-manager", version)]
+#[command(name = "agent-hangar-cli")]
+#[command(about = "Shared-core CLI for Agent Hangar", version)]
 struct Cli {
     #[arg(long, global = true)]
     json: bool,
@@ -569,7 +569,7 @@ enum GitCommand {
     Restore {
         tag: String,
     },
-    /// Remove refs/skills-manager/* that a `git push --mirror`/--all style
+    /// Remove refs/agent-hangar/* (and the pre-rename refs/skills-manager/*) that a `git push --mirror`/--all style
     /// operation uploaded to the backup remote. Local sync refs are kept.
     PruneSyncRefs,
 }
@@ -856,6 +856,16 @@ enum SyncTarget {
 }
 
 fn main() {
+    // Copy-mode deploys skip symlinks; say which on stderr so --json output
+    // on stdout stays clean.
+    sync_engine::set_skipped_links_notifier(|skipped| {
+        eprintln!(
+            "warning: skipped {} symlink(s) when copying to {}: {}",
+            skipped.items.len(),
+            skipped.target,
+            skipped.items.join(", ")
+        );
+    });
     let json = std::env::args()
         .skip(1)
         .take_while(|a| a != "--")
@@ -4182,7 +4192,7 @@ mod plugin_cli_tests {
     #[test]
     fn plugin_commands_parse() {
         let cli = Cli::try_parse_from([
-            "skills-manager-cli", "--json", "plugins", "install", "a@m", "--accept-command", "ab12",
+            "agent-hangar-cli", "--json", "plugins", "install", "a@m", "--accept-command", "ab12",
         ])
         .unwrap();
         match cli.command {
@@ -4195,9 +4205,9 @@ mod plugin_cli_tests {
             }
             other => panic!("parsed as {other:?}"),
         }
-        assert!(Cli::try_parse_from(["skills-manager-cli", "plugins", "marketplaces", "update"]).is_ok());
-        assert!(Cli::try_parse_from(["skills-manager-cli", "plugins", "search"]).is_ok());
-        assert!(Cli::try_parse_from(["skills-manager-cli", "plugins", "install"]).is_err());
+        assert!(Cli::try_parse_from(["agent-hangar-cli", "plugins", "marketplaces", "update"]).is_ok());
+        assert!(Cli::try_parse_from(["agent-hangar-cli", "plugins", "search"]).is_ok());
+        assert!(Cli::try_parse_from(["agent-hangar-cli", "plugins", "install"]).is_err());
     }
 
     #[test]
@@ -4338,7 +4348,7 @@ mod tests {
         let store = SkillStore::new(&tmp.path().join("skills.db")).unwrap();
         let skills = tmp.path().join("hermes-work/skills");
         let args = |key: &str| match Cli::try_parse_from([
-            "skills-manager-cli",
+            "agent-hangar-cli",
             "agents",
             "add-custom",
             key,
@@ -4489,7 +4499,7 @@ mod tests {
     #[test]
     fn parses_agent_friendly_commands_and_aliases() {
         let cli = Cli::try_parse_from([
-            "skills-manager-cli",
+            "agent-hangar-cli",
             "--json",
             "skills",
             "deploy",
@@ -4514,7 +4524,7 @@ mod tests {
         ));
 
         let cli = Cli::try_parse_from([
-            "skills-manager-cli",
+            "agent-hangar-cli",
             "skills",
             "list",
             "--query",
@@ -4544,7 +4554,7 @@ mod tests {
         ));
 
         let cli = Cli::try_parse_from([
-            "skills-manager-cli",
+            "agent-hangar-cli",
             "agents",
             "enable",
             "codex",
@@ -4559,7 +4569,7 @@ mod tests {
         ));
 
         let cli = Cli::try_parse_from([
-            "skills-manager-cli",
+            "agent-hangar-cli",
             "presets",
             "open",
             "Web Dev",
@@ -4959,7 +4969,7 @@ mod tests {
         // this test too.
         let dispatch = |args: &[&str]| {
             let cli = Cli::try_parse_from(
-                std::iter::once("skills-manager-cli").chain(args.iter().copied()),
+                std::iter::once("agent-hangar-cli").chain(args.iter().copied()),
             )
             .unwrap();
             let Commands::Skills(args) = cli.command else {
@@ -5153,7 +5163,7 @@ mod project_tests {
     }
 
     fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
-        Cli::try_parse_from(std::iter::once("skills-manager-cli").chain(args.iter().copied()))
+        Cli::try_parse_from(std::iter::once("agent-hangar-cli").chain(args.iter().copied()))
     }
 
     #[test]

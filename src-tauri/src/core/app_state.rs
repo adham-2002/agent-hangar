@@ -103,7 +103,7 @@ fn db_library_is_intact(store: &SkillStore) -> bool {
         .into_iter()
         .filter_entry(|e| {
             let name = e.file_name().to_string_lossy();
-            name != ".git" && name != ".skills-manager"
+            name != ".git" && name != ".agent-hangar" && name != ".skills-manager"
         });
     while let Some(entry) = walk.next() {
         let Ok(entry) = entry else {
@@ -173,6 +173,7 @@ fn initialize_store_inner(
 
     timings.skill_count = store.get_all_skills().map(|s| s.len()).unwrap_or(0);
 
+    sync_metadata::adopt_legacy_metadata_dir();
     if sync_metadata::metadata_exists() {
         let step = Instant::now();
         reindex_or_rebuild_metadata(&store)?;

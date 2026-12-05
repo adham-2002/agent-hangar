@@ -280,7 +280,7 @@ fn migrate_v5_to_v6(conn: &Connection) -> Result<()> {
 
 /// v6 → v7: pending-conflict projection for the object merge engine
 /// (merge-engine design §4). A local UI cache only — the source of truth is
-/// the commit trailers plus `refs/skills-manager/conflict/*`, from which
+/// the commit trailers plus `refs/agent-hangar/conflict/*`, from which
 /// this table is rebuilt at startup and after every merge.
 fn migrate_v6_to_v7(conn: &Connection) -> Result<()> {
     conn.execute_batch(

@@ -1,5 +1,5 @@
 //! Tauri commands for plugins: thin wrappers over `core::plugin_ops`, which
-//! `skills-manager-cli` shares, run off the async runtime.
+//! `agent-hangar-cli` shares, run off the async runtime.
 
 use std::path::PathBuf;
 use std::sync::Arc;

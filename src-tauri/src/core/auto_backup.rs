@@ -503,7 +503,7 @@ mod tests {
         git(&env.skills_dir, &["config", "core.autocrlf", "true"]);
         git(&env.skills_dir, &["rm", "-r", "-q", "--cached", "."]);
         git(&env.skills_dir, &["reset", "-q", "--hard"]);
-        let schema = std::fs::read(env.skills_dir.join(".skills-manager/schema.json")).unwrap();
+        let schema = std::fs::read(env.skills_dir.join(".agent-hangar/schema.json")).unwrap();
         assert!(
             schema.windows(2).any(|w| w == b"\r\n"),
             "metadata is checked out in CRLF"
@@ -612,7 +612,7 @@ mod tests {
             let skill_dir = dir.join("alpha");
             std::fs::create_dir_all(&skill_dir).unwrap();
             std::fs::write(skill_dir.join("SKILL.md"), "base").unwrap();
-            let meta_dir = dir.join(".skills-manager/skills");
+            let meta_dir = dir.join(".agent-hangar/skills");
             std::fs::create_dir_all(&meta_dir).unwrap();
             let meta = crate::core::sync_metadata::SkillMetaFile {
                 schema_version: 1,
@@ -634,8 +634,8 @@ mod tests {
             )
             .unwrap();
             std::fs::write(
-                dir.join(".skills-manager/schema.json"),
-                b"{\n  \"schema_version\": 1,\n  \"app_min_version\": \"2.0.0\",\n  \"created_by\": \"skills-manager\"\n}\n",
+                dir.join(".agent-hangar/schema.json"),
+                b"{\n  \"schema_version\": 1,\n  \"app_min_version\": \"2.0.0\",\n  \"created_by\": \"agent-hangar\"\n}\n",
             )
             .unwrap();
         };

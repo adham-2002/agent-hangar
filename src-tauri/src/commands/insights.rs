@@ -29,6 +29,8 @@ pub async fn get_skill_usage() -> Result<UsageReport, AppError> {
 pub struct SkillCost {
     pub id: String,
     pub cost: Cost,
+    /// Its description is longer than Claude Code lists, so the end is cut.
+    pub truncated: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -46,9 +48,13 @@ pub async fn get_context_costs(store: State<'_, Arc<SkillStore>>) -> Result<Cont
             .get_all_skills()
             .map_err(AppError::db)?
             .into_iter()
-            .map(|s| SkillCost {
-                cost: context_cost::skill_dir_cost(Path::new(&s.central_path)),
-                id: s.id,
+            .map(|s| {
+                let dir = Path::new(&s.central_path);
+                SkillCost {
+                    cost: context_cost::skill_dir_cost(dir),
+                    truncated: context_cost::skill_dir_description_chars(dir) > context_cost::MAX_DESCRIPTION_CHARS,
+                    id: s.id,
+                }
             })
             .collect();
         Ok(ContextCosts { skills, plugins: context_cost::installed_plugin_costs() })

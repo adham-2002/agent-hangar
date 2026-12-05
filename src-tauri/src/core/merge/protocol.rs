@@ -1,7 +1,7 @@
 //! Merge protocol markers (merge-engine design §6).
 //!
-//! Every commit the app creates carries a `Skills-Manager-Protocol: 2`
-//! trailer and guarantees `.skills-manager/protocol.json` exists in the tree
+//! Every commit the app creates carries an `Agent-Hangar-Protocol: 2`
+//! trailer and guarantees `.agent-hangar/protocol.json` exists in the tree
 //! (sticky — restoring a pre-protocol snapshot self-heals on the next
 //! commit). Together these let the object-merge engine detect writes made by
 //! clients that do not understand the pairing rules: a commit whose tree has
@@ -17,14 +17,24 @@ use std::path::Path;
 pub const MERGE_PROTOCOL_VERSION: u32 = 2;
 const PROTOCOL_SCHEMA_VERSION: u32 = 1;
 
-pub const TRAILER_PROTOCOL: &str = "Skills-Manager-Protocol";
-pub const TRAILER_CONFLICTS: &str = "Skills-Manager-Conflicts";
-pub const TRAILER_RESOLVED: &str = "Skills-Manager-Resolved";
+pub const TRAILER_PROTOCOL: &str = "Agent-Hangar-Protocol";
+pub const TRAILER_CONFLICTS: &str = "Agent-Hangar-Conflicts";
+pub const TRAILER_RESOLVED: &str = "Agent-Hangar-Resolved";
+
+/// Commits made before the app was renamed carry the same trailers under the
+/// old prefix. They are still read (so history and pending conflicts survive
+/// the rename); nothing writes them.
+const TRAILER_PREFIX: &str = "Agent-Hangar-";
+const LEGACY_TRAILER_PREFIX: &str = "Skills-Manager-";
+
+fn legacy_trailer(key: &str) -> String {
+    key.replacen(TRAILER_PREFIX, LEGACY_TRAILER_PREFIX, 1)
+}
 
 /// Repo-relative path of the protocol marker file.
-pub const PROTOCOL_FILE_REL: &str = ".skills-manager/protocol.json";
+pub const PROTOCOL_FILE_REL: &str = ".agent-hangar/protocol.json";
 
-/// Cap on ids in a single `Skills-Manager-Conflicts:` trailer (§4). Overflow
+/// Cap on ids in a single `Agent-Hangar-Conflicts:` trailer (§4). Overflow
 /// is recorded as `+N` and blocks the automatic path.
 pub const CONFLICTS_TRAILER_CAP: usize = 20;
 
@@ -86,19 +96,22 @@ pub fn app_commit_message(message: &str) -> String {
 
 /// Whether a commit message carries the protocol trailer.
 pub fn has_protocol_trailer(message: &str) -> bool {
-    message
-        .lines()
-        .any(|line| line.trim_start().starts_with(&format!("{TRAILER_PROTOCOL}:")))
+    let current = format!("{TRAILER_PROTOCOL}:");
+    let legacy = format!("{}:", legacy_trailer(TRAILER_PROTOCOL));
+    message.lines().any(|line| {
+        let line = line.trim_start();
+        line.starts_with(&current) || line.starts_with(&legacy)
+    })
 }
 
 /// Parse the comma-separated skill ids of a `key: id1, id2` trailer line.
 /// Overflow markers (`+N`) are skipped by the id filter.
 pub fn parse_trailer_ids(message: &str, key: &str) -> Vec<String> {
-    let prefix = format!("{key}:");
+    let prefixes = [format!("{key}:"), format!("{}:", legacy_trailer(key))];
     let mut ids = Vec::new();
     for line in message.lines() {
         let line = line.trim_start();
-        if let Some(rest) = line.strip_prefix(&prefix) {
+        if let Some(rest) = prefixes.iter().find_map(|prefix| line.strip_prefix(prefix.as_str())) {
             for id in rest.split(',') {
                 let id = id.trim();
                 if !id.is_empty() && !id.starts_with('+') {
@@ -165,14 +178,14 @@ mod tests {
     #[test]
     fn app_commit_message_appends_trailer_once() {
         let msg = app_commit_message("backup");
-        assert_eq!(msg, "backup\n\nSkills-Manager-Protocol: 2");
+        assert_eq!(msg, "backup\n\nAgent-Hangar-Protocol: 2");
         assert!(has_protocol_trailer(&msg));
         assert!(!has_protocol_trailer("backup"));
     }
 
     #[test]
     fn parse_trailer_ids_splits_and_skips_overflow_marker() {
-        let msg = "sync: merged\n\nSkills-Manager-Protocol: 2\nSkills-Manager-Conflicts: a, b, +3";
+        let msg = "sync: merged\n\nAgent-Hangar-Protocol: 2\nAgent-Hangar-Conflicts: a, b, +3";
         assert_eq!(parse_trailer_ids(msg, TRAILER_CONFLICTS), vec!["a", "b"]);
         assert!(parse_trailer_ids(msg, TRAILER_RESOLVED).is_empty());
     }
@@ -190,6 +203,23 @@ mod tests {
             format_conflicts_trailer(&["b".to_string(), "a".to_string()]).unwrap();
         assert!(!overflowed);
         // Sorted for determinism across devices.
-        assert_eq!(line, "Skills-Manager-Conflicts: a, b");
+        assert_eq!(line, "Agent-Hangar-Conflicts: a, b");
+    }
+
+
+    /// Commits made before the rename carry the old trailer names. They are
+    /// still understood, and new commits are written with the new names only.
+    #[test]
+    fn trailers_written_before_the_rename_are_still_read() {
+        let legacy = "sync: merged\n\nSkills-Manager-Protocol: 2\nSkills-Manager-Conflicts: a, b, +3\nSkills-Manager-Resolved: c";
+        assert!(has_protocol_trailer(legacy));
+        assert_eq!(parse_trailer_ids(legacy, TRAILER_CONFLICTS), vec!["a", "b"]);
+        assert_eq!(parse_trailer_ids(legacy, TRAILER_RESOLVED), vec!["c"]);
+
+        let current = app_commit_message("backup");
+        assert!(current.contains("Agent-Hangar-Protocol: 2"));
+        assert!(!current.contains("Skills-Manager"));
+        assert!(has_protocol_trailer(&current));
+        assert!(!has_protocol_trailer("backup"));
     }
 }

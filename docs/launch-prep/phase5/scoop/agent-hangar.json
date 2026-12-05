@@ -1,0 +1,27 @@
+{
+  "version": "1.55.0",
+  "description": "See what your AI agents load, and what it costs on every message (skill library for Claude Code, Codex, Cursor and more).",
+  "homepage": "https://github.com/adham-2002/agent-hangar",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/adham-2002/agent-hangar/releases/download/v1.55.0/Agent.Hangar_1.55.0_x64-setup.exe#/dl.7z",
+      "hash": "REPLACE_WITH_SHA256_OF_THE_RELEASED_FILE"
+    }
+  },
+  "pre_install": "Remove-Item \"$dir\\$PLUGINSDIR\", \"$dir\\uninstall.exe\" -Recurse -Force -ErrorAction SilentlyContinue",
+  "shortcuts": [
+    [
+      "agent-hangar.exe",
+      "Agent Hangar"
+    ]
+  ],
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/adham-2002/agent-hangar/releases/download/v$version/Agent.Hangar_$version_x64-setup.exe#/dl.7z"
+      }
+    }
+  }
+}

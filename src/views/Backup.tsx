@@ -728,7 +728,7 @@ export function Backup() {
   };
 
   // Must match core/github_api.rs OAUTH_CLIENT_ID (public device-flow id).
-  const GITHUB_OAUTH_CLIENT_ID = "Ov23li4a3SMdhIiKo7IE";
+  const GITHUB_OAUTH_CLIENT_ID = "Ov23liNLItPEtdYOkFWn";
   const remoteUrlValue = gitStatus?.remote_url || remoteConfig || "";
   const isGithubRemote = remoteUrlValue.includes("github.com");
   const githubRepoWebUrl = (() => {
