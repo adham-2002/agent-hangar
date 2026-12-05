@@ -5,7 +5,7 @@
 //! user-installed plugins, and whether each is on. Plugin folders are a cache
 //! Claude rebuilds and can hold a plugin's private data; they stay put.
 //!
-//! Each computer writes only its own `.skills-manager/plugins-<device id>.json`.
+//! Each computer writes only its own `.agent-hangar/plugins-<device id>.json`.
 //! The backup merge treats a top-level file there as one whole file (newest
 //! wins on conflict), so a single shared list would let one computer's set
 //! overwrite another's; one file per computer never conflicts. It has to be a

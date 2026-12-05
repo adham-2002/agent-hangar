@@ -1,7 +1,7 @@
 //! Pending-conflict machinery (design §4, §11-4/5): the source of truth for
-//! "needs attention" is the commit history's `Skills-Manager-Conflicts:` /
-//! `Skills-Manager-Resolved:` trailers, replayed in topological order. The
-//! hidden refs under `refs/skills-manager/` only pin theirs-side objects
+//! "needs attention" is the commit history's `Agent-Hangar-Conflicts:` /
+//! `Agent-Hangar-Resolved:` trailers, replayed in topological order. The
+//! hidden refs under `refs/agent-hangar/` only pin theirs-side objects
 //! against GC and record where the theirs version lives; the SQLite table is
 //! a rebuildable UI projection.
 
@@ -13,10 +13,27 @@ use super::decision::Side;
 use super::protocol::{TRAILER_CONFLICTS, TRAILER_RESOLVED, parse_trailer_ids};
 use super::snapshot::{Snapshot, skill_identical};
 
-pub const REF_PRE_MERGE: &str = "refs/skills-manager/pre-merge";
-pub const REF_APPLYING: &str = "refs/skills-manager/applying";
-pub const CONFLICT_REF_PREFIX: &str = "refs/skills-manager/conflict/";
-pub const STAGING_REF_PREFIX: &str = "refs/skills-manager/conflict-staging/";
+pub const REF_PRE_MERGE: &str = "refs/agent-hangar/pre-merge";
+pub const REF_APPLYING: &str = "refs/agent-hangar/applying";
+pub const CONFLICT_REF_PREFIX: &str = "refs/agent-hangar/conflict/";
+pub const STAGING_REF_PREFIX: &str = "refs/agent-hangar/conflict-staging/";
+
+/// Refs written before the app was renamed live under the old namespace. They
+/// are still read and removed (so a conflict recorded by an older build is not
+/// lost); nothing writes them.
+const REF_NAMESPACE: &str = "refs/agent-hangar/";
+const LEGACY_REF_NAMESPACE: &str = "refs/skills-manager/";
+
+fn legacy_ref(name: &str) -> Option<String> {
+    name.strip_prefix(REF_NAMESPACE).map(|rest| format!("{LEGACY_REF_NAMESPACE}{rest}"))
+}
+
+/// A prefix in both namespaces, current first.
+fn with_legacy(prefix: &str) -> Vec<String> {
+    let mut all = vec![prefix.to_string()];
+    all.extend(legacy_ref(prefix));
+    all
+}
 
 /// Days after which a stale pre-merge safety ref is dropped at startup.
 pub const PRE_MERGE_RETENTION_DAYS: i64 = 30;
@@ -161,25 +178,31 @@ pub fn write_ref(repo: &Repository, name: &str, target: Oid, log: &str) -> Resul
 }
 
 pub fn delete_ref(repo: &Repository, name: &str) {
-    if let Ok(mut r) = repo.find_reference(name) {
-        let _ = r.delete();
+    for candidate in std::iter::once(name.to_string()).chain(legacy_ref(name)) {
+        if let Ok(mut r) = repo.find_reference(&candidate) {
+            let _ = r.delete();
+        }
     }
 }
 
 pub fn ref_target(repo: &Repository, name: &str) -> Option<Oid> {
-    repo.find_reference(name).ok().and_then(|r| r.target())
+    std::iter::once(name.to_string())
+        .chain(legacy_ref(name))
+        .find_map(|candidate| repo.find_reference(&candidate).ok().and_then(|r| r.target()))
 }
 
 /// All staging refs, as (attempt_id, skill_id, target).
 pub fn list_staging_refs(repo: &Repository) -> Vec<(String, String, Oid)> {
     let mut out = Vec::new();
-    if let Ok(refs) = repo.references_glob(&format!("{STAGING_REF_PREFIX}*")) {
-        for r in refs.flatten() {
-            let Some(name) = r.name() else { continue };
-            let Some(rest) = name.strip_prefix(STAGING_REF_PREFIX) else { continue };
-            let Some((attempt, skill_id)) = rest.split_once('/') else { continue };
-            if let Some(target) = r.target() {
-                out.push((attempt.to_string(), skill_id.to_string(), target));
+    for prefix in with_legacy(STAGING_REF_PREFIX) {
+        if let Ok(refs) = repo.references_glob(&format!("{prefix}*")) {
+            for r in refs.flatten() {
+                let Some(name) = r.name() else { continue };
+                let Some(rest) = name.strip_prefix(prefix.as_str()) else { continue };
+                let Some((attempt, skill_id)) = rest.split_once('/') else { continue };
+                if let Some(target) = r.target() {
+                    out.push((attempt.to_string(), skill_id.to_string(), target));
+                }
             }
         }
     }
@@ -189,12 +212,14 @@ pub fn list_staging_refs(repo: &Repository) -> Vec<(String, String, Oid)> {
 /// All promoted conflict refs, as (skill_id, target).
 pub fn list_conflict_refs(repo: &Repository) -> Vec<(String, Oid)> {
     let mut out = Vec::new();
-    if let Ok(refs) = repo.references_glob(&format!("{CONFLICT_REF_PREFIX}*")) {
-        for r in refs.flatten() {
-            let Some(name) = r.name() else { continue };
-            let Some(skill_id) = name.strip_prefix(CONFLICT_REF_PREFIX) else { continue };
-            if let Some(target) = r.target() {
-                out.push((skill_id.to_string(), target));
+    for prefix in with_legacy(CONFLICT_REF_PREFIX) {
+        if let Ok(refs) = repo.references_glob(&format!("{prefix}*")) {
+            for r in refs.flatten() {
+                let Some(name) = r.name() else { continue };
+                let Some(skill_id) = name.strip_prefix(prefix.as_str()) else { continue };
+                if let Some(target) = r.target() {
+                    out.push((skill_id.to_string(), target));
+                }
             }
         }
     }
@@ -283,4 +308,49 @@ fn find_declaring_theirs(repo: &Repository, head: Oid, id: &str) -> Option<Oid> 
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn repo_with_commit() -> (tempfile::TempDir, Repository, Oid) {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = Repository::init(tmp.path()).unwrap();
+        let sig = git2::Signature::now("test", "test@example.invalid").unwrap();
+        let tree_id = repo.treebuilder(None).unwrap().write().unwrap();
+        let oid = {
+            let tree = repo.find_tree(tree_id).unwrap();
+            repo.commit(None, &sig, &sig, "init", &tree, &[]).unwrap()
+        };
+        (tmp, repo, oid)
+    }
+
+    /// A conflict recorded by a build from before the rename sits under the old
+    /// ref namespace: it is still listed and found, and resolving it removes it.
+    #[test]
+    fn refs_written_before_the_rename_are_still_read_and_removed() {
+        let (_tmp, repo, oid) = repo_with_commit();
+        repo.reference("refs/skills-manager/conflict/skill-1", oid, true, "legacy").unwrap();
+        repo.reference("refs/skills-manager/conflict-staging/att/skill-2", oid, true, "legacy").unwrap();
+        repo.reference(&conflict_ref("skill-3"), oid, true, "current").unwrap();
+
+        let mut conflicts = list_conflict_refs(&repo);
+        conflicts.sort();
+        let ids: Vec<&str> = conflicts.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, ["skill-1", "skill-3"]);
+        assert_eq!(list_staging_refs(&repo).len(), 1);
+        assert_eq!(ref_target(&repo, &conflict_ref("skill-1")), Some(oid));
+
+        delete_ref(&repo, &conflict_ref("skill-1"));
+        delete_ref(&repo, &conflict_ref("skill-3"));
+        assert!(ref_target(&repo, &conflict_ref("skill-1")).is_none());
+        assert!(repo.find_reference("refs/skills-manager/conflict/skill-1").is_err());
+        assert!(list_conflict_refs(&repo).is_empty());
+
+        // New refs are written under the new namespace only.
+        write_ref(&repo, REF_PRE_MERGE, oid, "x").unwrap();
+        assert!(repo.find_reference("refs/agent-hangar/pre-merge").is_ok());
+        assert!(repo.find_reference("refs/skills-manager/pre-merge").is_err());
+    }
 }

@@ -78,8 +78,44 @@ impl std::fmt::Display for EmptySkillMetadata {
 
 impl std::error::Error for EmptySkillMetadata {}
 
+const METADATA_DIR_NAME: &str = ".agent-hangar";
+/// The folder's name before the rename; read only, to adopt an existing library.
+const LEGACY_METADATA_DIR_NAME: &str = ".skills-manager";
+
 pub fn metadata_dir() -> PathBuf {
-    central_repo::skills_dir().join(".skills-manager")
+    metadata_dir_in(&central_repo::skills_dir())
+}
+
+/// The metadata folder of the library at `skills`.
+pub fn metadata_dir_in(skills: &Path) -> PathBuf {
+    let current = skills.join(METADATA_DIR_NAME);
+    let legacy = skills.join(LEGACY_METADATA_DIR_NAME);
+    // Not adopted yet (see `adopt_legacy_metadata_dir`): keep using the old folder.
+    if !current.exists() && legacy.is_dir() {
+        legacy
+    } else {
+        current
+    }
+}
+
+/// Rename a library's metadata folder from its pre-rename name. The folder is
+/// tracked by the backup repository, so git records it as a rename and the next
+/// backup carries it. Never overwrites; if the rename fails the old folder keeps
+/// working and the next start tries again.
+pub fn adopt_legacy_metadata_dir() {
+    adopt_legacy_metadata_dir_in(&central_repo::skills_dir());
+}
+
+fn adopt_legacy_metadata_dir_in(skills: &Path) {
+    let current = skills.join(METADATA_DIR_NAME);
+    let legacy = skills.join(LEGACY_METADATA_DIR_NAME);
+    if current.exists() || !legacy.is_dir() {
+        return;
+    }
+    match std::fs::rename(&legacy, &current) {
+        Ok(()) => log::info!("sync metadata: renamed {legacy:?} to {current:?}"),
+        Err(err) => log::warn!("sync metadata: cannot rename {legacy:?} ({err}); keeping the old name for now"),
+    }
 }
 
 pub fn metadata_exists() -> bool {
@@ -335,7 +371,7 @@ fn write_schema() -> Result<()> {
     let schema = SchemaFile {
         schema_version: SCHEMA_VERSION,
         app_min_version: APP_MIN_VERSION.to_string(),
-        created_by: "skills-manager".to_string(),
+        created_by: "agent-hangar".to_string(),
     };
     atomic_write_json(&metadata_dir().join("schema.json"), &schema)
 }
@@ -544,7 +580,7 @@ fn central_repo_has_valid_skill_dirs() -> Result<bool> {
         .into_iter()
         .filter_entry(|entry| {
             let name = entry.file_name().to_string_lossy();
-            name != ".git" && name != ".skills-manager"
+            name != ".git" && name != METADATA_DIR_NAME && name != LEGACY_METADATA_DIR_NAME
         })
     {
         let entry = entry?;
@@ -1163,5 +1199,31 @@ mod tests {
             after.updated_at, 1_000_000,
             "updated_at must be refreshed when skill content changes"
         );
+    }
+
+
+    /// A library from before the rename keeps working until it is adopted, then
+    /// its metadata folder is renamed once, without overwriting anything.
+    #[test]
+    fn the_pre_rename_metadata_folder_is_adopted_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let skills = tmp.path();
+        assert_eq!(metadata_dir_in(skills), skills.join(".agent-hangar"));
+
+        std::fs::create_dir_all(skills.join(".skills-manager/skills")).unwrap();
+        std::fs::write(skills.join(".skills-manager/schema.json"), b"{}").unwrap();
+        assert_eq!(metadata_dir_in(skills), skills.join(".skills-manager"));
+
+        adopt_legacy_metadata_dir_in(skills);
+        assert_eq!(metadata_dir_in(skills), skills.join(".agent-hangar"));
+        assert_eq!(std::fs::read(skills.join(".agent-hangar/schema.json")).unwrap(), b"{}");
+        assert!(!skills.join(".skills-manager").exists());
+
+        // A second legacy folder never replaces the adopted one.
+        std::fs::create_dir_all(skills.join(".skills-manager")).unwrap();
+        std::fs::write(skills.join(".skills-manager/schema.json"), b"stale").unwrap();
+        adopt_legacy_metadata_dir_in(skills);
+        assert_eq!(std::fs::read(skills.join(".agent-hangar/schema.json")).unwrap(), b"{}");
+        assert!(skills.join(".skills-manager").exists());
     }
 }

@@ -8,7 +8,7 @@ use git2::{ObjectType, Repository, Tree};
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::protocol::ProtocolFile;
-use super::snapshot::{MAX_SKILL_DEPTH, METADATA_DIR, tree_is_valid_skill_dir};
+use super::snapshot::{LEGACY_METADATA_DIR, MAX_SKILL_DEPTH, METADATA_DIR, tree_is_valid_skill_dir};
 use crate::core::sync_metadata::{SkillMetaFile, path_key};
 
 /// Skill directories in `tree` that no metadata claims. Used to grandfather
@@ -19,7 +19,7 @@ use crate::core::sync_metadata::{SkillMetaFile, path_key};
 /// contribute no claim here (the strict checks still run on the merged tree).
 pub fn unclaimed_skill_dirs(repo: &Repository, tree: &Tree) -> Result<BTreeSet<String>> {
     let mut claimed: BTreeSet<String> = BTreeSet::new();
-    if let Some(meta_entry) = tree.get_name(METADATA_DIR) {
+    if let Some(meta_entry) = tree.get_name(METADATA_DIR).or_else(|| tree.get_name(LEGACY_METADATA_DIR)) {
         if let Ok(meta_tree) = repo.find_tree(meta_entry.id()) {
             if let Ok(skills_tree) = subtree(repo, &meta_tree, "skills") {
                 for entry in skills_tree.iter() {
@@ -67,7 +67,7 @@ fn validate_tree(
     tolerate_metadata_junk: bool,
 ) -> Result<()> {
     let meta_tree = subtree(repo, tree, METADATA_DIR)
-        .context("merged tree validation: .skills-manager missing")?;
+        .context("merged tree validation: the metadata folder is missing")?;
 
     // 1. schema.json / protocol.json exist and parse.
     let schema_blob = blob_of(repo, &meta_tree, "schema.json")

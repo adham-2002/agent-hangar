@@ -1286,7 +1286,7 @@ mod tests {
         let tracked = std::process::Command::new("git")
             .arg("-C")
             .arg(&env.skills_dir)
-            .args(["ls-files", ".skills-manager/scenarios"])
+            .args(["ls-files", ".agent-hangar/scenarios"])
             .output()
             .unwrap();
         assert!(

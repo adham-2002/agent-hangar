@@ -305,7 +305,7 @@ fn finish_apply(
         new_head,
         true,
         old_head,
-        "skills-manager: object merge",
+        "agent-hangar: object merge",
     )
     .context("branch moved while merging; aborting with no changes")?;
 

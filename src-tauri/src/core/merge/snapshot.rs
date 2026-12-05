@@ -9,7 +9,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::protocol::ProtocolFile;
 use crate::core::sync_metadata::SkillMetaFile;
 
-pub const METADATA_DIR: &str = ".skills-manager";
+pub const METADATA_DIR: &str = ".agent-hangar";
+/// The folder's name before the rename. Trees committed by older builds still
+/// use it, so it is read as the same folder; nothing writes it.
+pub const LEGACY_METADATA_DIR: &str = ".skills-manager";
 /// Marker files that make a directory a valid skill dir (mirrors
 /// `skill_metadata::SKILL_DIR_MARKERS` for tree-level checks).
 pub const SKILL_DIR_MARKERS: &[&str] = &["SKILL.md", "skill.md"];
@@ -53,7 +56,7 @@ pub struct Snapshot {
     pub memberships: BTreeMap<(String, String), FileEntry>,
     /// Repo-relative path → blob, for every file outside claimed content
     /// dirs and outside the known metadata files (`.gitignore`, stray user
-    /// files, unknown future `.skills-manager` entries).
+    /// files, unknown future metadata entries).
     pub residual: BTreeMap<String, FileEntry>,
     pub schema: Option<(FileEntry, u64)>,
     pub protocol: Option<(FileEntry, ProtocolFile)>,
@@ -63,10 +66,10 @@ pub fn read_snapshot(repo: &Repository, tree: &Tree) -> Result<Snapshot> {
     let mut snap = Snapshot::default();
 
     // ── metadata namespace ──
-    if let Some(meta_entry) = tree.get_name(METADATA_DIR) {
+    if let Some(meta_entry) = tree.get_name(METADATA_DIR).or_else(|| tree.get_name(LEGACY_METADATA_DIR)) {
         let meta_tree = repo
             .find_tree(meta_entry.id())
-            .context(".skills-manager is not a directory")?;
+            .context("the metadata folder is not a directory")?;
         for entry in meta_tree.iter() {
             let name = entry.name().unwrap_or_default().to_string();
             match (name.as_str(), entry.kind()) {
@@ -197,7 +200,7 @@ fn record_residual(snap: &mut Snapshot, path: String, entry: &git2::TreeEntry) {
         snap.residual
             .insert(path, FileEntry { oid: entry.id(), mode: entry.filemode() });
     }
-    // Unknown subtrees under .skills-manager are intentionally not descended:
+    // Unknown subtrees under the metadata folder are intentionally not descended:
     // nothing writes them today, and treating them as opaque would need
     // whole-tree semantics we don't have. The validator does not reject them.
 }
@@ -216,7 +219,7 @@ fn collect_residual(
         } else {
             format!("{prefix}/{name}")
         };
-        if prefix.is_empty() && name == METADATA_DIR {
+        if prefix.is_empty() && (name == METADATA_DIR || name == LEGACY_METADATA_DIR) {
             continue; // handled by the metadata reader
         }
         match entry.kind() {
@@ -244,4 +247,34 @@ pub fn tree_is_valid_skill_dir(tree: &Tree) -> bool {
             .map(|e| e.kind() == Some(ObjectType::Blob))
             .unwrap_or(false)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tree_with_metadata_dir(repo: &Repository, dir: &str) -> git2::Oid {
+        let protocol = serde_json::json!({ "schema_version": 1, "merge_protocol": 2 }).to_string();
+        let blob = repo.blob(protocol.as_bytes()).unwrap();
+        let mut meta = repo.treebuilder(None).unwrap();
+        meta.insert("protocol.json", blob, 0o100644).unwrap();
+        let meta_id = meta.write().unwrap();
+        let mut root = repo.treebuilder(None).unwrap();
+        root.insert(dir, meta_id, 0o040000).unwrap();
+        root.write().unwrap()
+    }
+
+    /// Trees committed before the rename keep their metadata in the old folder;
+    /// it reads as the same metadata, so a merge across the rename lines up.
+    #[test]
+    fn the_pre_rename_metadata_folder_reads_as_metadata() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = Repository::init(tmp.path()).unwrap();
+        for dir in [METADATA_DIR, LEGACY_METADATA_DIR] {
+            let tree = repo.find_tree(tree_with_metadata_dir(&repo, dir)).unwrap();
+            let snap = read_snapshot(&repo, &tree).unwrap();
+            assert!(snap.protocol.is_some(), "{dir} is not read as the metadata folder");
+            assert!(snap.residual.is_empty(), "{dir} leaked into the residual files");
+        }
+    }
 }
