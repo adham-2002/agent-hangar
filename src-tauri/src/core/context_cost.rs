@@ -344,6 +344,21 @@ mod tests {
         assert_eq!(skill_dir_cost(dir.path()), Cost::default());
     }
 
+    /// Calibration harness: set `AH_COST_DIR` to a folder of skill folders and
+    /// this prints each skill's always-on estimate, to compare row by row with
+    /// the "Skills" table of Claude Code's `/context`.
+    #[test]
+    #[ignore]
+    fn live_skill_dir_costs() {
+        let Ok(root) = std::env::var("AH_COST_DIR") else { return };
+        let mut names: Vec<_> = fs::read_dir(&root).unwrap().flatten().map(|e| e.path()).collect();
+        names.sort();
+        for dir in names {
+            let c = skill_dir_cost(&dir);
+            println!("COST {} {} {}", dir.file_name().unwrap().to_string_lossy(), c.always_on, c.on_invoke);
+        }
+    }
+
     /// Read-only: compare with `claude plugin details superpowers` (~848 always-on).
     #[test]
     #[ignore]
