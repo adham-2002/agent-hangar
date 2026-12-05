@@ -1084,6 +1084,7 @@ pub fn run() {
             commands::sync::get_skill_tool_toggles,
             commands::sync::set_skill_tool_toggle,
             // Scan
+            commands::behind::get_skills_commits_behind,
             commands::duplicates::find_duplicate_skills,
             commands::duplicates::trash_duplicate_copy,
             commands::scan::scan_local_skills,

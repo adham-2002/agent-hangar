@@ -60,6 +60,7 @@ import { PluginPackSection } from "../components/PluginPackSection";
 import { SkillRowsLayout } from "../components/SkillRowsLayout";
 import { DuplicatePackBanner } from "../components/DuplicatePackBanner";
 import { usePluginInventory } from "../hooks/usePluginInventory";
+import { useCommitsBehind } from "../hooks/useCommitsBehind";
 import { useOptionalInsights } from "../context/InsightsContext";
 import { CLAUDE_CODE_KEY, findDuplicatePacks, pluginPacks } from "../lib/pluginPacks";
 import { packToggle } from "../lib/packTargets";
@@ -221,6 +222,12 @@ export function MySkills() {
   // Claude Code plugins are packs too: listed beside the library's sources, and
   // checked against them for a pack Claude Code would load twice.
   const pluginInventory = usePluginInventory();
+  // How far behind its source each Git skill with an update is.
+  const commitsBehind = useCommitsBehind(skills);
+  const behindText = (skill: ManagedSkill): string | null => {
+    const n = commitsBehind[skill.id];
+    return typeof n === "number" && n > 0 ? t("mySkills.commitsBehind", { count: n }) : null;
+  };
   // Skills Claude Code loads but has not used in 30 days, from Insights.
   const unusedSkillIds = useOptionalInsights()?.unusedSkillIds ?? NO_IDS;
   const packs = useMemo(
@@ -1544,8 +1551,9 @@ export function MySkills() {
 
   const statusBadge = (skill: ManagedSkill) => {
     if (skill.update_status === "update_available") {
+      const behind = behindText(skill);
       return {
-        label: "Update",
+        label: behind ? `Update · ${behind}` : "Update",
         className: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
       };
     }
@@ -2162,7 +2170,7 @@ export function MySkills() {
                       onClick={(e) => { e.stopPropagation(); handleRefreshSkill(skill); }}
                       disabled={updatingSkillId === skill.id}
                       className="shrink-0 rounded-md p-0.5 text-amber-600 transition-colors hover:bg-amber-500/15 disabled:opacity-50 dark:text-amber-400"
-                      title={refreshLabel(skill)}
+                      title={behindText(skill) ? `${refreshLabel(skill)} · ${behindText(skill)}` : refreshLabel(skill)}
                       aria-label={refreshLabel(skill)}
                     >
                       <RotateCcw className={cn("h-3 w-3", updatingSkillId === skill.id && "animate-spin")} />
@@ -2256,6 +2264,7 @@ export function MySkills() {
                       >
                         <RotateCcw className={cn("h-2.5 w-2.5", updatingSkillId === skill.id && "animate-spin")} />
                         {t("mySkills.updateActions.update")}
+                        {behindText(skill) && ` · ${behindText(skill)}`}
                       </button>
                     )}
                     {!isMultiSelect && (

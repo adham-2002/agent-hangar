@@ -300,6 +300,8 @@
     "gitSyncSuccessWithVersion": "Sync completed · Snapshot {{tag}}",
     "needsAttention": "Needs attention",
     "needsAttentionHint": "This skill has a sync conflict — open the Backup page to resolve it",
+    "commitsBehind_one": "{{count}} commit behind",
+    "commitsBehind_other": "{{count}} commits behind",
     "gitInlineUpToDate": "Git · Up to date",
     "gitInlineNotConfigured": "Git · Backup not set up",
     "gitInlineNeedFix": "Git · Sync setup needs fixing",

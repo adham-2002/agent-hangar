@@ -1299,6 +1299,99 @@ pub fn unchanged_subtrees(
     result
 }
 
+/// How many commits a skill's installed revision is behind `head`, per
+/// `(installed revision, subpath)` pair. A root skill (empty subpath) counts
+/// every commit; a subpath skill counts only commits that changed its directory,
+/// like `git log installed..head -- subpath`.
+///
+/// `None` for a pair means "cannot say": the installed revision is not an
+/// ancestor of `head` (history was rewritten), or it could not be fetched. It is
+/// never reported as 0, which would read as "up to date".
+///
+/// One blobless fetch of `head` and every installed revision into a throwaway
+/// bare repository serves all pairs; history is walked with libgit2.
+pub fn commits_behind(
+    url: &str,
+    head: &str,
+    installed: &HashSet<(String, String)>,
+    proxy_url: Option<&str>,
+) -> Result<std::collections::HashMap<(String, String), Option<u32>>> {
+    let is_object_id = |rev: &str| rev.len() == 40 && rev.bytes().all(|b| b.is_ascii_hexdigit());
+    let pairs: Vec<&(String, String)> = installed
+        .iter()
+        .filter(|(rev, _)| rev != head && is_object_id(rev))
+        .collect();
+    let mut out = std::collections::HashMap::new();
+    if pairs.is_empty() || !is_object_id(head) {
+        return Ok(out);
+    }
+
+    let temp = std::env::temp_dir().join(format!("agent-hangar-behind-{}", uuid::Uuid::new_v4()));
+    let result = (|| -> Result<()> {
+        Repository::init_bare(&temp)?;
+        let mut revs: Vec<&str> = pairs.iter().map(|(rev, _)| rev.as_str()).collect();
+        revs.push(head);
+        revs.sort_unstable();
+        revs.dedup();
+        let mut args = vec!["fetch", "--no-tags", "--filter=blob:none", url];
+        args.extend(revs);
+        run_git_watched_at(&temp, &args, proxy_url, None, &None)?;
+
+        let repo = Repository::open_bare(&temp)?;
+        for (rev, subpath) in pairs {
+            out.insert(
+                (rev.clone(), subpath.clone()),
+                count_commits_behind(&repo, rev, head, subpath),
+            );
+        }
+        Ok(())
+    })();
+    let _ = std::fs::remove_dir_all(&temp);
+    result.map(|()| out)
+}
+
+/// The count for one pair, or `None` when `installed` is not an ancestor of `head`.
+fn count_commits_behind(repo: &Repository, installed: &str, head: &str, subpath: &str) -> Option<u32> {
+    let installed = git2::Oid::from_str(installed).ok()?;
+    let head = git2::Oid::from_str(head).ok()?;
+    repo.find_commit(installed).ok()?;
+    if !repo.graph_descendant_of(head, installed).ok()? {
+        return None;
+    }
+    let mut walk = repo.revwalk().ok()?;
+    walk.push(head).ok()?;
+    walk.hide(installed).ok()?;
+    let entry_id = |commit: &git2::Commit| -> Option<git2::Oid> {
+        commit
+            .tree()
+            .ok()?
+            .get_path(Path::new(subpath))
+            .ok()
+            .map(|e| e.id())
+    };
+    let mut count = 0u32;
+    for oid in walk {
+        let commit = repo.find_commit(oid.ok()?).ok()?;
+        if subpath.is_empty() {
+            count += 1;
+            continue;
+        }
+        // Counts unless the directory is identical to that of some parent (both
+        // absent counts as identical), which is how git's default history
+        // simplification drops a commit. A root commit counts if it has the path.
+        let mine = entry_id(&commit);
+        let touches = if commit.parent_count() == 0 {
+            mine.is_some()
+        } else {
+            commit.parents().all(|parent| entry_id(&parent) != mine)
+        };
+        if touches {
+            count += 1;
+        }
+    }
+    Some(count)
+}
+
 pub fn checkout_revision(repo_dir: &Path, revision: &str) -> Result<()> {
     let status = git_command()
         .arg("-C")
@@ -2850,5 +2943,94 @@ mod tests {
             "eviction moves on to the next candidate instead of giving up"
         );
         drop(held);
+    }
+
+    // ── commits_behind ──
+
+    fn git_in(dir: &Path, args: &[&str]) -> String {
+        let out = git_command()
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .expect("run git");
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+
+    fn commit_file(dir: &Path, file: &str, text: &str) -> String {
+        let path = dir.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, text).unwrap();
+        git_in(dir, &["add", "-A"]);
+        git_in(dir, &["commit", "-q", "-m", &format!("{file} {text}")]);
+        git_in(dir, &["rev-parse", "HEAD"])
+    }
+
+    fn real_count(dir: &Path, from: &str, to: &str, subpath: &str) -> u32 {
+        let range = format!("{from}..{to}");
+        let mut args = vec!["rev-list", "--count", range.as_str()];
+        if !subpath.is_empty() {
+            args.push("--");
+            args.push(subpath);
+        }
+        git_in(dir, &args).parse().unwrap()
+    }
+
+    #[test]
+    fn commits_behind_matches_git_rev_list_including_a_merge() {
+        let tmp = tempdir().unwrap();
+        let repo = tmp.path().join("remote");
+        fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        git_in(&repo, &["config", "uploadpack.allowFilter", "true"]);
+        git_in(&repo, &["config", "uploadpack.allowAnySHA1InWant", "true"]);
+
+        let installed = commit_file(&repo, "skills/a/SKILL.md", "v1");
+        commit_file(&repo, "skills/b/SKILL.md", "b1");
+        commit_file(&repo, "skills/a/SKILL.md", "v2");
+        git_in(&repo, &["checkout", "-q", "-b", "side"]);
+        commit_file(&repo, "skills/a/extra.md", "side");
+        commit_file(&repo, "skills/b/SKILL.md", "b2");
+        git_in(&repo, &["checkout", "-q", "main"]);
+        commit_file(&repo, "README.md", "readme");
+        git_in(&repo, &["merge", "-q", "--no-ff", "-m", "merge side", "side"]);
+        let head = commit_file(&repo, "skills/a/SKILL.md", "v3");
+
+        let url = repo.to_string_lossy().to_string();
+        let pairs: HashSet<(String, String)> = ["", "skills/a", "skills/b", "skills/missing"]
+            .iter()
+            .map(|sub| (installed.clone(), sub.to_string()))
+            .collect();
+        let got = commits_behind(&url, &head, &pairs, None).unwrap();
+        for sub in ["", "skills/a", "skills/b", "skills/missing"] {
+            assert_eq!(
+                got[&(installed.clone(), sub.to_string())],
+                Some(real_count(&repo, &installed, &head, sub)),
+                "subpath {sub:?}"
+            );
+        }
+        assert!(real_count(&repo, &installed, &head, "") >= 6, "the repo really is several commits ahead");
+    }
+
+    #[test]
+    fn commits_behind_says_unknown_when_history_was_rewritten() {
+        let tmp = tempdir().unwrap();
+        let repo = tmp.path().join("remote");
+        fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        git_in(&repo, &["config", "uploadpack.allowFilter", "true"]);
+        git_in(&repo, &["config", "uploadpack.allowAnySHA1InWant", "true"]);
+        commit_file(&repo, "s/SKILL.md", "one");
+        let old = commit_file(&repo, "s/SKILL.md", "two");
+        // A rewrite: move main to a new line of history that does not contain `old`.
+        git_in(&repo, &["checkout", "-q", "--orphan", "fresh"]);
+        let head = commit_file(&repo, "s/SKILL.md", "rewritten");
+
+        let url = repo.to_string_lossy().to_string();
+        let pairs: HashSet<(String, String)> = [(old.clone(), String::new())].into_iter().collect();
+        let got = commits_behind(&url, &head, &pairs, None).unwrap();
+        assert_eq!(got[&(old, String::new())], None, "not an ancestor: unknown, never 0");
     }
 }

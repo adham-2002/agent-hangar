@@ -1065,6 +1065,14 @@ export type DuplicateSet = {
   copies: DuplicateCopy[];
 };
 
+/**
+ * For skills with an update available: how many commits their installed
+ * revision is behind the source. A skill that is absent from the answer, or
+ * `null`, has no number (not from Git, or its history cannot be compared).
+ */
+export const getSkillsCommitsBehind = (skillIds: string[]) =>
+  invoke<Record<string, number | null>>("get_skills_commits_behind", { skillIds });
+
 export const findDuplicateSkills = () => invoke<DuplicateSet[]>("find_duplicate_skills");
 
 /** Moves one agent-side copy into the trash folder; returns where it went. */
