@@ -980,6 +980,12 @@ fn adopt_legacy_names() {
     adopt_legacy_names_in(&user_home(), dirs::config_dir().as_deref());
 }
 
+/// A lock file named before the rename travels along with a moved library.
+/// Nothing reads it any more and it holds no data, so the app tidies it away.
+fn remove_legacy_lock_file(base: &Path) {
+    let _ = fs::remove_file(base.join(".skills-manager.lock"));
+}
+
 /// Rename a pre-rename database (and its journal files) in `base`. The main
 /// file goes first and the journal files only follow it, so a database is
 /// never separated from its journal.
@@ -1068,6 +1074,9 @@ pub fn ensure_central_repo(allow_migration: bool) -> Result<()> {
     }
     // Re-resolve: a completed move changed the base.
     let current_base = base_dir();
+    if allow_migration && !override_active {
+        remove_legacy_lock_file(&current_base);
+    }
 
     // Legacy `.agent-skills` migration must run before create_dir_all below:
     // it renames entries into `current_base` and skips ones that already
@@ -1574,6 +1583,16 @@ mod tests {
         assert_eq!(config.pending_migration_from, None);
         assert!(home.join(LEGACY_HOME_DIR_NAME).exists());
         assert!(!home.join(HOME_DIR_NAME).exists());
+    }
+
+    #[test]
+    fn the_empty_lock_file_from_before_the_rename_is_tidied_away() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join(".skills-manager.lock"), b"").unwrap();
+        fs::write(tmp.path().join(".agent-hangar.lock"), b"").unwrap();
+        remove_legacy_lock_file(tmp.path());
+        assert!(!tmp.path().join(".skills-manager.lock").exists());
+        assert!(tmp.path().join(".agent-hangar.lock").exists());
     }
 
     /// Renaming never overwrites: a database that already has its new name wins.
