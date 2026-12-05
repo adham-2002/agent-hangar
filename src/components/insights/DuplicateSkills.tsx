@@ -5,14 +5,7 @@ import { toast } from "sonner";
 import * as api from "../../lib/tauri";
 import { getErrorMessage } from "../../lib/error";
 import { ConfirmDialog } from "../ConfirmDialog";
-
-const LIBRARY = "library";
-
-/** Copies of a skill that may be moved to the trash when `keep` stays. The
- *  library copy is never one of them. */
-export function copiesToTrash(set: api.DuplicateSet, keep: api.DuplicateCopy): api.DuplicateCopy[] {
-  return set.copies.filter((c) => c.path !== keep.path && c.tool !== LIBRARY);
-}
+import { LIBRARY, copiesToTrash } from "../../lib/duplicates";
 
 export function DuplicateSkills() {
   const { t } = useTranslation();

@@ -2,7 +2,8 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, mount } from "../../test-utils/mount";
-import { DuplicateSkills, copiesToTrash } from "./DuplicateSkills";
+import { DuplicateSkills } from "./DuplicateSkills";
+import { copiesToTrash } from "../../lib/duplicates";
 import type { DuplicateSet } from "../../lib/tauri";
 
 const api = vi.hoisted(() => ({
