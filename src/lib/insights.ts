@@ -17,6 +17,17 @@ export const DAY_SECONDS = 24 * 3600;
 export const UNUSED_DAYS = 30;
 const CLAUDE_CODE = "claude_code";
 
+/**
+ * How many tokens of skill listing an agent keeps before it starts dropping
+ * descriptions. Claude Code: measured with `/context` (see context_cost.rs).
+ * Codex: about 2% of its context window per its docs; the window depends on the
+ * model, so 4,000 assumes 200k and is shown as approximate.
+ */
+export const LISTING_BUDGET: Record<string, { tokens: number; approximate: boolean }> = {
+  claude_code: { tokens: 10_000, approximate: false },
+  codex: { tokens: 4_000, approximate: true },
+};
+
 /** Successful uses of one skill or plugin, folded from the usage report. */
 export interface Usage {
   uses: number;
@@ -97,12 +108,21 @@ export interface BudgetItem {
   /** Whether `alwaysOn` is Claude's own figure rather than an estimate. */
   exact: boolean;
   usage: Usage | null;
+  /** Its description is longer than the agent lists, so the end is cut. */
+  truncated: boolean;
 }
 
 export interface AgentBudget {
   tool: ToolInfo;
   total: number;
   items: BudgetItem[];
+  /** Tokens the agent lists before dropping descriptions; null when unknown. */
+  limit: number | null;
+  limitApproximate: boolean;
+  /** Tokens past `limit`; 0 when everything fits or the limit is unknown. */
+  overBy: number;
+  skillCount: number;
+  truncatedCount: number;
   /** Usage is only known for Claude Code, whose transcripts it reads. */
   tracksUsage: boolean;
 }
@@ -120,6 +140,8 @@ export function agentBudgets(input: {
   pluginCosts: Map<string, { cost: ContextCost; exact: boolean }>;
   pluginColorKeys: Map<string, string>;
   usage: { bySkill: Map<string, Usage>; byPlugin: Map<string, Usage> };
+  /** Skills whose description is cut by the agent; none when omitted. */
+  truncatedSkills?: Set<string>;
 }): AgentBudget[] {
   const out: AgentBudget[] = [];
   for (const tool of input.tools.filter((t) => t.installed && t.enabled)) {
@@ -137,6 +159,7 @@ export function agentBudgets(input: {
         onInvoke: cost.on_invoke,
         exact: false,
         usage: isClaude ? (input.usage.bySkill.get(skill.id) ?? emptyUsage()) : null,
+        truncated: input.truncatedSkills?.has(skill.id) ?? false,
       });
     }
     if (isClaude) {
@@ -152,12 +175,25 @@ export function agentBudgets(input: {
           onInvoke: entry.cost.on_invoke,
           exact: entry.exact,
           usage: input.usage.byPlugin.get(plugin.id) ?? emptyUsage(),
+          truncated: false,
         });
       }
     }
     if (items.length === 0) continue;
     items.sort((a, b) => b.alwaysOn - a.alwaysOn || a.name.localeCompare(b.name));
-    out.push({ tool, items, total: items.reduce((n, i) => n + i.alwaysOn, 0), tracksUsage: isClaude });
+    const total = items.reduce((n, i) => n + i.alwaysOn, 0);
+    const limit = LISTING_BUDGET[tool.key] ?? null;
+    out.push({
+      tool,
+      items,
+      total,
+      limit: limit?.tokens ?? null,
+      limitApproximate: limit?.approximate ?? false,
+      overBy: limit ? Math.max(0, total - limit.tokens) : 0,
+      skillCount: items.filter((i) => i.kind === "skill").length,
+      truncatedCount: items.filter((i) => i.truncated).length,
+      tracksUsage: isClaude,
+    });
   }
   return out.sort((a, b) => b.total - a.total);
 }

@@ -1044,7 +1044,7 @@ export interface ContextCost {
 }
 
 export interface ContextCosts {
-  skills: { id: string; cost: ContextCost }[];
+  skills: { id: string; cost: ContextCost; truncated: boolean }[];
   plugins: { id: string; cost: ContextCost; source: "claude" | "estimate" }[];
 }
 

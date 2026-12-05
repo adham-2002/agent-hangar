@@ -162,6 +162,20 @@ pub fn skill_dir_cost(dir: &Path) -> Cost {
         .unwrap_or_default()
 }
 
+/// Longest description Claude Code lists for one skill; it cuts the rest
+/// (`maxSkillDescriptionChars`, default 1,536).
+pub const MAX_DESCRIPTION_CHARS: usize = 1536;
+
+/// Characters in a skill directory's description; 0 when it has none.
+pub fn skill_dir_description_chars(dir: &Path) -> usize {
+    ["SKILL.md", "skill.md"]
+        .iter()
+        .find_map(|f| read_small(&dir.join(f)))
+        .and_then(|doc| frontmatter(&doc).1)
+        .map(|d| d.chars().count())
+        .unwrap_or(0)
+}
+
 /// Every `*.md` in a commands/ or agents/ folder, each listed by its description.
 fn markdown_items_cost(dir: &Path) -> Cost {
     let mut total = Cost::default();
@@ -304,6 +318,20 @@ mod tests {
     fn write(path: &Path, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn a_description_past_the_cap_is_measured() {
+        let dir = std::env::temp_dir().join(format!("ah-desc-{}", std::process::id()));
+        write(&dir.join("SKILL.md"), &format!("---
+name: x
+description: {}
+---
+body", "a".repeat(2000)));
+        assert_eq!(skill_dir_description_chars(&dir), 2000);
+        assert!(skill_dir_description_chars(&dir) > MAX_DESCRIPTION_CHARS);
+        assert_eq!(skill_dir_description_chars(&dir.join("missing")), 0);
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

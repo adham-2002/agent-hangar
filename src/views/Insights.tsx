@@ -429,7 +429,7 @@ export function Insights() {
                   <AgentIcon agentKey={budget.tool.key} className="h-4 w-4 shrink-0" />
                   <span className="truncate text-[13px] font-medium text-primary">{budget.tool.display_name}</span>
                   <span className="ml-auto shrink-0 text-[12px] text-secondary">
-                    {t("insights.budget.total", { tokens: formatTokens(budget.total) })}
+                    {t("insights.budget.summary", { count: budget.skillCount, tokens: formatTokens(budget.total) })}
                   </span>
                 </button>
                 {/* The bar is scaled to the heaviest agent, so agents compare. */}
@@ -450,6 +450,41 @@ export function Insights() {
                       />
                     ))}
                 </div>
+                {budget.limit !== null ? (
+                  <div className="mt-2" data-testid={`listing-budget-${budget.tool.key}`}>
+                    <div
+                      role="meter"
+                      aria-valuemin={0}
+                      aria-valuemax={budget.limit}
+                      aria-valuenow={Math.min(budget.total, budget.limit)}
+                      aria-label={t("insights.budget.limitLabel")}
+                      className="h-1.5 overflow-hidden rounded-full bg-surface-hover"
+                    >
+                      <span
+                        className={cn("block h-full rounded-full", budget.overBy > 0 ? "bg-red-500" : "bg-emerald-500")}
+                        style={{ width: `${Math.min(100, (budget.total / budget.limit) * 100)}%` }}
+                      />
+                    </div>
+                    <p
+                      className={cn(
+                        "mt-1 text-[12px]",
+                        budget.overBy > 0 ? "font-medium text-red-600 dark:text-red-400" : "text-muted",
+                      )}
+                    >
+                      {t(budget.overBy > 0 ? "insights.budget.over" : "insights.budget.within", {
+                        limit: `${budget.limitApproximate ? "~" : ""}${formatTokens(budget.limit)}`,
+                        over: formatTokens(budget.overBy),
+                        agent: budget.tool.display_name,
+                      })}
+                    </p>
+                  </div>
+                ) : null}
+                {budget.truncatedCount > 0 ? (
+                  <p className="mt-1 flex items-center gap-1.5 text-[12px] font-medium text-red-600 dark:text-red-400">
+                    <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-red-500" />
+                    {t("insights.budget.truncated", { count: budget.truncatedCount })}
+                  </p>
+                ) : null}
                 {expanded ? (
                   <table className="mt-3 w-full text-[12px]">
                     <thead>
@@ -469,6 +504,14 @@ export function Insights() {
                             <span className="flex min-w-0 items-center gap-1.5">
                               <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", dot(item.colorKey))} />
                               <span className="truncate">{item.name}</span>
+                              {item.truncated ? (
+                                <span
+                                  title={t("insights.budget.cutHint")}
+                                  className="shrink-0 rounded-full bg-red-500/15 px-1.5 text-[11px] text-red-700 dark:text-red-300"
+                                >
+                                  {t("insights.budget.cut")}
+                                </span>
+                              ) : null}
                               {item.kind === "plugin" ? (
                                 <span className="shrink-0 rounded-full border border-border-subtle px-1.5 text-[11px] text-muted">
                                   {t("mySkills.pluginPacks.badge")}

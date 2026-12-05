@@ -120,6 +120,7 @@ function useInsightsState() {
       pluginCosts: new Map(costs.plugins.map((p) => [p.id, { cost: p.cost, exact: p.source === "claude" }])),
       pluginColorKeys,
       usage,
+      truncatedSkills: new Set(costs.skills.filter((s) => s.truncated).map((s) => s.id)),
     });
   }, [costs, skills, tools, inventory.plugins, pluginColorKeys, usage]);
 
