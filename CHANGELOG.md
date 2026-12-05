@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.55.0] - 2026-12-05
+
+### Release Overview
+- Agent Hangar is now English-only and uses its own names everywhere. Your library, database, settings and backups move to the new names automatically the first time the app starts; nothing is deleted.
+
+### User-facing
+- Relative links in a skill's SKILL.md (for example `references/guide.md`) now open that file inside the app, with a Back button. External links still open in the browser.
+- Copy-mode deploys skip symbolic links inside a skill instead of failing, and a warning names what was skipped.
+- Settings shows one "Some settings failed to load" banner, with details, when a value cannot be read, instead of silently showing defaults.
+- GitHub backup sign-in now uses Agent Hangar's own GitHub app. Sign in again from Backup to move to it.
+- The library folder is now `~/.agent-hangar` with the database `agent-hangar.db`. The first launch moves an existing install, rewrites its stored paths and re-links deployed skills. The command line tool is `agent-hangar-cli`, and the bundled agent-hangar skill points to it.
+- English is the only language for now: Chinese, Spanish and Korean were removed.
+- The Windows installer embeds the WebView2 bootstrapper. A separate offline installer (`npm run tauri:build:offline`) includes the full runtime for machines with no internet.
+- The Windows installer is not code-signed yet, so SmartScreen may warn on first install: choose More info, then Run anyway.
+
+### Developer & Governance
+- A panic while the database lock is held no longer leaves the app unusable; later calls recover the lock.
+- New tests cover the library screen (delete, preset on or off, a skill removed from disk), long Windows paths, relative links, copy-mode links and the move from the old names.
+- The release workflow builds Windows and Linux only. Publishing needs `latest.json`, a signed entry and a `.sig` file for every updater platform, and every CLI binary; it fails loudly if the updater signing key is missing. The check is a tested script.
+- Removed the original project's upstream-tracking scripts and credit lines. `LICENSE` keeps the MIT notice.
+
 ## [1.54.0] - 2026-11-30
 
 ### Release Overview
