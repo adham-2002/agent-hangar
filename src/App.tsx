@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AppProvider } from "./context/AppContext";
@@ -7,18 +8,21 @@ import { CloseActionGuard } from "./components/CloseActionGuard";
 import { FirstRunRestoreDialog } from "./components/FirstRunRestoreDialog";
 import { WhatsNewOnUpdate } from "./components/WhatsNewDialog";
 import { Layout } from "./components/Layout";
-import { Dashboard } from "./views/Dashboard";
-import { MySkills } from "./views/MySkills";
-import { WorkspaceView } from "./views/WorkspaceView";
 import { CODING_WORKSPACE_CONFIG, LOBSTER_WORKSPACE_CONFIG } from "./views/workspaceConfigs";
-import { InstallSkills } from "./views/InstallSkills";
-import { Settings } from "./views/Settings";
-import { ProjectDetail } from "./views/ProjectDetail";
-import { Backup } from "./views/Backup";
-import { Plugins } from "./views/Plugins";
-import { Insights } from "./views/Insights";
-import { Memory } from "./views/Memory";
 import { InsightsProvider } from "./context/InsightsContext";
+
+// One chunk per route instead of one 1.5MB bundle: each view loads only when
+// its route is first visited. See Layout.tsx for the Suspense boundary.
+const Dashboard = lazy(() => import("./views/Dashboard").then((m) => ({ default: m.Dashboard })));
+const MySkills = lazy(() => import("./views/MySkills").then((m) => ({ default: m.MySkills })));
+const WorkspaceView = lazy(() => import("./views/WorkspaceView").then((m) => ({ default: m.WorkspaceView })));
+const InstallSkills = lazy(() => import("./views/InstallSkills").then((m) => ({ default: m.InstallSkills })));
+const Settings = lazy(() => import("./views/Settings").then((m) => ({ default: m.Settings })));
+const ProjectDetail = lazy(() => import("./views/ProjectDetail").then((m) => ({ default: m.ProjectDetail })));
+const Backup = lazy(() => import("./views/Backup").then((m) => ({ default: m.Backup })));
+const Plugins = lazy(() => import("./views/Plugins").then((m) => ({ default: m.Plugins })));
+const Insights = lazy(() => import("./views/Insights").then((m) => ({ default: m.Insights })));
+const Memory = lazy(() => import("./views/Memory").then((m) => ({ default: m.Memory })));
 
 function ThemedToaster() {
   const { resolvedTheme } = useThemeContext();

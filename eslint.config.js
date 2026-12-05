@@ -16,8 +16,19 @@ export default defineConfig([
       reactRefresh.configs.vite,
     ],
     languageOptions: {
-      ecmaVersion: 2020,
+      // Matches tsconfig.app.json's `target`, so the linted syntax is the
+      // same ECMAScript level the project actually compiles to.
+      ecmaVersion: 2022,
       globals: globals.browser,
+    },
+  },
+  {
+    files: ['scripts/**/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: globals.node,
     },
   },
 ])

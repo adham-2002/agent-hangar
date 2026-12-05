@@ -885,7 +885,7 @@ export const getGlobalLocalSkillDocument = (agent: string, skillRelativePath: st
   invoke<ProjectSkillDocument>("get_global_local_skill_document", { agent, skillRelativePath });
 
 export const importGlobalLocalSkillToCenter = (agent: string, skillRelativePath: string) =>
-  invoke<void>("import_global_local_skill_to_center", { agent, skillRelativePath });
+  invoke<string>("import_global_local_skill_to_center", { agent, skillRelativePath });
 
 export const updateGlobalLocalSkillFromCenter = (agent: string, skillRelativePath: string) =>
   invoke<void>("update_global_local_skill_from_center", { agent, skillRelativePath });
@@ -1096,6 +1096,17 @@ export const getPresetSummary = (presetId: string) =>
 /** Check a SKILL.md being written; with `skillId`, links resolve in that skill's folder. */
 export const checkSkillDraft = (content: string, skillId?: string | null) =>
   invoke<SkillFinding[]>("check_skill_draft", { content, skillId: skillId ?? null });
+
+export interface AutoFixResult {
+  content: string;
+  fixes: string[];
+}
+
+export const autoFixSkillDraft = (content: string, fallbackName?: string | null) =>
+  invoke<AutoFixResult>("auto_fix_skill_draft", { content, fallbackName: fallbackName ?? null });
+
+export const fixSkillDraftWithAi = (content: string, skillName: string, problems: string[]) =>
+  invoke<string>("fix_skill_draft_with_ai", { content, skillName, problems });
 
 export const createSkill = (name: string, description: string, body: string) =>
   invoke<{ skill_id: string; name: string }>("create_skill", { name, description, body });

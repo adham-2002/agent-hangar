@@ -417,7 +417,8 @@ jobs:
             agent-hangar-cli-macOS-arm64 \
             agent-hangar-cli-macOS-x64 \
             agent-hangar-cli-Windows-x64.exe \
-            agent-hangar-cli-Linux-x64; do
+            agent-hangar-cli-Linux-x64 \
+            agent-hangar-cli-Linux-arm64; do
             if ! echo "$asset_names" | grep -qx "$cli_asset"; then
               echo "Missing CLI release asset: ${cli_asset}" >&2
               fail=1
@@ -434,7 +435,7 @@ jobs:
 
           # v1.29.0 published with no darwin entries at all because only Windows
           # and Linux were asserted here, so every shipped platform is checked now.
-          for platform in darwin-aarch64 darwin-x86_64 windows-x86_64 linux-x86_64; do
+          for platform in darwin-aarch64 darwin-x86_64 windows-x86_64 linux-x86_64 linux-aarch64; do
             if ! jq -e --arg p "$platform" '.platforms[$p].signature and .platforms[$p].url' /tmp/latest.json >/dev/null; then
               echo "latest.json is missing a signed updater entry for ${platform}" >&2
               fail=1

@@ -40,7 +40,7 @@ function skill(id: string, overrides: Partial<ManagedSkill> = {}): ManagedSkill 
 
 const app = {
   viewedPreset: { id: "preset", name: "Test" }, activePreset: { id: "preset" },
-  setViewedPresetId: vi.fn(),
+  setViewedPresetId: vi.fn(), presets: [],
   managedSkills: [skill("alpha"), skill("beta")] as ManagedSkill[],
   tools: [], projects: [], detailSkillId: null,
   openSkillDetailById: mocks.openDetail, closeSkillDetail: vi.fn(),

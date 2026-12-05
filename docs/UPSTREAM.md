@@ -1,89 +1,176 @@
-# Following the original project
+# Taking updates from skills-manager into Agent Hangar
 
-Agent Hangar is a fork of
+Agent Hangar's source is built on
 [xingkongliang/skills-manager](https://github.com/xingkongliang/skills-manager)
-(MIT). The original keeps shipping features and fixes. This page is how to take
-the ones you want without breaking Agent Hangar's own changes.
+(MIT). This is how to check that project for new commits and bring the useful
+ones into Agent Hangar's code without breaking its own changes. It applies only
+inside an Agent Hangar checkout: a repo with `scripts/upstream.mjs` and an
+`upstream` git remote.
 
-## The idea
+A condensed version of this guide, for use by an agent working outside this
+repo, lives at `skills/agent-hangar/references/upstream-sync.md`. Keep the two
+in sync.
 
-- **Never merge upstream `main` wholesale.** The fork has changed too much for a
-  big merge to be safe, and you would also get things you don't want.
-- **Take commits one at a time, with `git cherry-pick -x`.** The `-x` writes
-  "cherry picked from commit …" into the message, so the tool knows what you
-  already took.
-- **Write down what you decided not to take** in `.upstream/skipped.txt`, so it
-  stops showing up.
-- **Do picks on a branch** (`upstream/<topic>`) and merge them as a PR after the
-  tests pass, like any other change.
+## 1. Pull the original project's code
 
-## Commands
+From the Agent Hangar repo root, on a clean work tree:
 
 ```bash
-npm run upstream                       # what's new upstream, and will it apply?
-npm run upstream -- show 419961b       # what one commit changes
-npm run upstream -- pick 419961b 53f351b
-npm run upstream -- skip 4186e7f "we have our own Library redesign"
+git fetch upstream                              # download skills-manager's latest code
+npm run upstream -- --no-fetch --json --all     # every new commit, tested against our code
+git log -1 --format='%h %as %s' upstream/main   # skills-manager's newest commit
 ```
 
-The report fetches the `upstream` remote (adding it if missing) and lists each
-commit you have neither taken nor skipped, oldest first:
+The JSON lists each commit not yet taken or skipped, oldest first. Each entry
+has `subject`, `kind`, `files`, `touches_your_files`, `state` and `conflicts`.
+`state` is one of:
+- `clean`: applies as is
+- `after_earlier`: applies once the commits before it are in
+- `conflicts`: clashes in the listed files
+- `suggest_skip`: release bookkeeping, docs or CI
 
-| Mark | Meaning |
+A commit recorded in `.upstream/skipped.txt` shows only with `--all`, and its
+hint begins `skipped:`.
+
+If there are no commits, the report is just "Up to date", plus skills-manager's
+newest commit.
+
+Plain-text report (no flags) and `--markdown` (for the GitHub issue the
+`Upstream watch` workflow opens) are also available; see the header comment in
+`scripts/upstream.mjs` for the full flag list.
+
+## 2. Write the full report
+
+Don't change any code in this step. For every pending commit:
+
+1. **Read it:** `git show --stat <sha>`, then `git show <sha>` for the files
+   that matter. Work out what it does for a user, in one plain sentence.
+2. **Group the commits that belong together.** A follow-up that names an
+   earlier PR, a commit that only applies `after_earlier`, and a fix to a
+   feature in the same list all form one item.
+3. **Check it against Agent Hangar's own features**, listed below. A commit
+   clashes with a feature when it changes that feature's files or redoes the
+   same thing differently, even if git says `clean`.
+4. **Place it in one group:**
+   - **Safe to add:** `clean`, and touches none of Agent Hangar's own
+     features.
+   - **Add with care:** `clean` or `after_earlier`, but touches files Agent
+     Hangar also changed (`touches_your_files`). Name the area to re-test.
+   - **Conflicts with our features:** `conflicts`, or redoes something Agent
+     Hangar already does its own way. Name our feature, then say whether the
+     intent can be carried over by hand or whether it should be skipped.
+   - **Skip:** release bookkeeping, upstream branding, links or CI, docs only,
+     or already recorded as skipped.
+
+Then present it like this:
+
+```
+skills-manager: N new commits (newest <sha> <date>)
+
+Safe to add
+| Commits | What it adds | Notes |
+Add with care
+| Commits | What it adds | Re-test |
+Conflicts with our features
+| Commits | What it adds | Clashes with | Carry over by hand? |
+Skip
+| Commits | Why |
+
+Recommendation: take <list>; skip <list>, because <reason>.
+```
+
+End by asking which to take. If the user already said "take what fits",
+take **Safe to add** and **Add with care**, and ask about the rest. Record
+every agreed skip with `npm run upstream -- skip <sha> "<reason>"`, then
+commit `.upstream/skipped.txt`.
+
+### Agent Hangar's own features (compare against these)
+
+Keep this list current: add an entry whenever Agent Hangar gains a feature of
+its own.
+
+| Feature | Main files |
 |---|---|
-| ✓ | Applies cleanly on your branch. "Touches your files" means it changes a file the fork also changed, so test that area. |
-| ↳ | Only applies after an earlier upstream commit in the list. Pick them together, in order. |
-| ! | Conflicts with the fork's changes in the files listed. It still can be taken, by hand. |
+| Name, credit, repo links (Agent Hangar) | `src/i18n/*.json`, `src-tauri/tauri.conf.json`, `src/lib/appRepo.ts`, `README*` |
+| Library: one card per pack, health line, Individual skills card, Filter / Updates menus | `src/views/MySkills.tsx`, `src/components/SkillRowsLayout.tsx`, `SourceGroupHeader.tsx`, `PluginPackSection.tsx`, `src/lib/skillRows.ts`, `agentSummary.ts`, `filterChips.ts` |
+| Skill detail sheet (our layout; upstream's Files tab was skipped) | `src/components/SkillDetailPanel.tsx` |
+| Claude Code plugins and plugin backup | `src-tauri/src/core/plugin_*.rs`, `commands/plugins.rs`, `src/views/Plugins.tsx` |
+| Insights, preset budgets, sidebar weight dots | `src/views/Insights.tsx`, `src/lib/insights.ts`, `presetLoad.ts`, `components/PresetBudget*.tsx`, `commands/authoring.rs` |
+| Skill quality checks, authoring, `skills lint` / `create` | `src-tauri/src/core/skill_lint.rs`, `commands/authoring.rs`, `src/components/SkillEditorDialog.tsx` |
+| Memory page | `src-tauri/src/core/agent_memory.rs`, `commands/memory.rs`, `src/views/Memory.tsx` |
+| Skill delete (moves aside first, keeps edited copies) | `delete_one_skill` in `src-tauri/src/commands/skills.rs` |
+| Update check on a fork (`version_from_tag`) | `src-tauri/src/commands/settings.rs` |
+| Backup status shows the last backup time | `src/views/Backup.tsx` |
+| Upstream tooling and this skill | `scripts/upstream.mjs`, `docs/UPSTREAM.md`, `skills/agent-hangar/` |
 
-It tests each commit with `git merge-tree`, in memory, so your work tree is
-never touched. Commits already here under a different hash (for example one
-you copied by hand) are recognised by their content and left out.
+## 3. Pick on a branch
 
-Release bookkeeping and commits that only touch docs, CI or assets are listed
-separately as "suggested to skip". Add `--all` to see skipped commits again.
+```bash
+git checkout -b upstream/<topic>
+npm run upstream -- pick <sha> [<sha>...]     # cherry-pick -x, oldest first
+```
 
-## "Applies cleanly" is not "builds"
+`pick` stops at the first conflict and lists the files. Resolve it, run
+`git add <files>` and `git cherry-pick --continue`, then pick the rest.
 
-The report checks text, not code. A commit can apply without a conflict and
-still call a function that an earlier upstream commit added. For example, the
-Antigravity fix 8bce085 needed `resync_targets_to_sync_mode` from d7c5dc9.
-So after every pick, run `npm test` and `cargo test`. If the build fails with a
-missing function or type, `git log upstream/main -S <name>` finds the commit
-that adds it. Pick that one first.
+### Resolving conflicts: the patterns seen so far
 
-## When a pick conflicts
+- **Keep Agent Hangar's names in user-visible text.** Where upstream's text says
+  "Skills Manager", write "Agent Hangar". `src/lib/brand.test.ts` fails if the
+  old name reaches a locale file. Names saved on disk or shared between devices
+  stay as upstream has them (`~/.skills-manager`, backup-repo layout, Rust
+  modules). The Cargo package, app binary and CLI are renamed (`agent-hangar`,
+  `agent-hangar-cli`): change `skills-manager-cli` to `agent-hangar-cli` in a
+  picked commit. English is the only shipped language: take upstream's `en.json`
+  changes and skip the other locales and the Chinese README and changelog.
+- **Both sides added code at the same spot** (tests, imports): keep both.
+- **Upstream moved code the fork extended into a helper:** take upstream's
+  helper and move the fork's addition into it. For example, the plugin backup
+  step `plugin_backup::write_device_manifest` sits in the backup helpers
+  `init_backup_repo` and `commit_with_metadata_unlocked`.
+- **Upstream patched code the fork rewrote:** keep the fork's version and add
+  upstream's intent to it. For example, the outside-library guard
+  `library_dir()` went into the fork's `delete_one_skill`.
+- **The commit depends on a skipped one:** take only the independent part. For
+  example, the backend diff limits were taken, but not the tests and layout of
+  the skipped Files tab. Say what was left out.
+- **A new field in a shared type** (for example `icon` on `ToolInfo`): add it to
+  the fork's test fixtures, and add `useOptionalApp: () => null` to the
+  `AppContext` mocks, in a separate commit.
 
-`pick` stops at the first conflict and lists the files. Then:
+## 4. "Applies cleanly" is not "builds"
 
-1. Open each file and keep both sides' intent. Wherever upstream's text says
-   **"Skills Manager"**, keep **"Agent Hangar"**. The `brand.test.ts` test
-   fails if the old name reaches a locale file.
-2. `git add <files>` and `git cherry-pick --continue`.
-3. Or give up on that commit with `git cherry-pick --abort` and skip it.
+The report checks text only. After the picks, run everything:
 
-`pick` turns on git's `rerere` for this repository, so a conflict you solved
-once is solved the same way automatically if it comes up again.
+```bash
+npm test && npm run lint && npx tsc -b
+cd src-tauri && cargo test --lib && cargo test --bin agent-hangar-cli
+```
 
-`README.md` and `CHANGELOG.md` are marked `merge=ours` in
-`.gitattributes`: upstream's edits to them are dropped instead of
-conflicting, because the fork writes its own.
+Two Rust tests always fail on Windows and are not caused by a pick:
+`remove_workspace_skill_target_removes_directory_symlink_without_touching_target`
+and `remove_target_removes_directory_symlink`.
 
-## What keeps conflicts small
+If something calls a function or type that doesn't exist, find the upstream
+commit that adds it with `git log upstream/main -S <name> --oneline`, pick that
+commit first, and redo.
 
-The rename to Agent Hangar changed only text people see. Names that are saved on
-disk or shared between devices stay as upstream has them: the `~/.skills-manager`
-data folder, the `com.agentskills.desktop` identifier, backup-repo formats, Rust
-module names and code comments. That keeps most upstream commits applying
-cleanly, and it keeps existing installs' data. The Cargo package, the app binary
-and the CLI are renamed (`agent-hangar`, `agent-hangar-cli`), so a picked commit
-that mentions `skills-manager-cli` needs that name changed. English is the only
-shipped language: take upstream's `en.json` changes, skip the other locales and
-the Chinese README and changelog. When adding a feature of your own, prefer new files
-over large edits to upstream's files for the same reason.
+## 5. Ship
 
-## Automatic reminder
+1. Bump the patch version in `package.json`, `package-lock.json` (two places),
+   `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`.
+2. Add a `## [x.y.z] - <date>` entry to `CHANGELOG.md`. Use only these
+   headings: `### Release Overview` / `### User-facing` /
+   `### Developer & Governance`.
+3. Push the branch and open a PR. The body names each picked sha, what was
+   merged by hand, and what was skipped. Merge it with `--merge` (not squash),
+   so the `cherry picked from` trailers survive.
+4. Build the installer only if the user asks. Publish a GitHub release only
+   with the user's explicit OK. Don't push tags by hand: `v*` tags start
+   `release.yml`.
 
-`.github/workflows/upstream-watch.yml` runs every Monday (and on demand from
-the Actions tab). When upstream has commits you haven't taken or skipped, it
-opens, or updates, one issue titled **"Upstream updates"** with the same table.
-It closes the issue when there is nothing left.
+## Report back
+
+Say what was taken, merged by hand, skipped and why, the test results, and the
+PR link. A weekly `Upstream watch` workflow also opens an "Upstream updates"
+issue on GitHub when there is something new.

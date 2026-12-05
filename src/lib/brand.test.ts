@@ -7,11 +7,10 @@ import { describe, expect, it } from "vitest";
 // matched here; the old command name is.
 const OLD_NAME = /Skills Manager|skills-manager-cli/;
 
-const visible = import.meta.glob<string>(["/src/i18n/*.json", "/index.html"], {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+const visible = import.meta.glob<string>(
+  ["/src/i18n/*.json", "/index.html", "/.github/workflows/release.yml"],
+  { query: "?raw", import: "default", eager: true }
+);
 
 // Launch-prep 2.1: the visible name changed, the app identifier did not. The
 // identifier decides where Windows keeps app data and which install an update
@@ -87,8 +86,8 @@ describe("credit to the original project", () => {
 });
 
 describe("app name", () => {
-  it("reads the locale files", () => {
-    expect(Object.keys(visible).length).toBeGreaterThanOrEqual(2);
+  it("reads the locale files and the release workflow", () => {
+    expect(Object.keys(visible).length).toBeGreaterThanOrEqual(3);
   });
 
   it("never shows the old name to users", () => {

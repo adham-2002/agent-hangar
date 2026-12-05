@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.54.0] - 2026-11-30
+
+### Release Overview
+- In-app skill quality repair: instant mechanical auto-fix for formatting errors, and one-click AI repair using Claude CLI for descriptions and names.
+
+### User-facing
+- **Mechanical Auto-Fix** — Instantly repair YAML syntax errors (unescaped colons and quotes in descriptions), invisible/zero-width Unicode characters, and missing names derived from folder slugs with one click in the Skill Editor.
+- **Fix with AI via Claude CLI** — One-click AI assistance in the Skill Editor: Claude inspects active lint problems and drafts or rewrites concise, high-quality skill names and descriptions tailored for agent discovery.
+- **Enhanced Windows CLI support** — Seamlessly detect npm global CLI wrappers (`claude.cmd`) on Windows workstations.
+## [1.53.0] - 2026-11-29
+
+### Release Overview
+- Streamlined Global Workspace and Library workflow: filter agent skills by sync status, import and assign local-only skills to presets in one step, and manage presets and imports in bulk.
+
+### User-facing
+- **Preset assignment everywhere** — Assign any skill (or batch of skills) to presets directly from Global Workspace cards, the Library multi-select toolbar, source pack menus, and skill detail sheets. Assigning a local-only skill to a preset automatically imports it into your Central Library first.
+- **Bulk import, pull, presets, and tags in Global Workspace** — Multi-select in an agent's Global Workspace now lets you bulk-import local skills to the Library, pull updates from the Library, assign skills to presets, and edit tags.
+- **Sync status filters & clearer actions** — Filter an agent's Global Workspace by `All`, `In sync`, `Local only`, or `Changed`. Managed skills now use an `Unlink` icon ("Remove from agent, keeps in Library") to distinguish unlinking from permanently deleting a local-only skill (`Trash`).
+
 ## [1.52.0] - 2026-11-28
 
 ### Release Overview

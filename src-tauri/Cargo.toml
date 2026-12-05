@@ -1,6 +1,6 @@
 [package]
 name = "agent-hangar"
-version = "1.52.0"
+version = "1.54.0"
 description = "Agent Hangar - one place to equip, inspect and maintain your AI coding agents"
 authors = ["tianliang"]
 license = "MIT"
@@ -24,7 +24,6 @@ log = "0.4"
 tauri = { version = "2.10.0", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
-tauri-plugin-shell = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-clipboard-manager = "2"
 tauri-plugin-updater = "2"

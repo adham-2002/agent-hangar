@@ -79,7 +79,7 @@ function updateCargoPackageVersion(cargoToml, nextVersion) {
 }
 
 function updateCargoLockVersion(cargoLock, nextVersion) {
-  const packagePattern = /(\[\[package\]\]\nname = "agent-hangar"\nversion = ")[^"]+("\n)/;
+  const packagePattern = /(\[\[package\]\]\r?\nname = "agent-hangar"\r?\nversion = ")[^"]+("\r?\n)/;
   if (!packagePattern.test(cargoLock)) {
     throw new Error('Missing agent-hangar package entry in src-tauri/Cargo.lock');
   }

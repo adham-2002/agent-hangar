@@ -807,7 +807,6 @@ pub fn run() {
             restore_main_window(app);
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -1015,6 +1014,8 @@ pub fn run() {
             commands::insights::get_context_costs,
             commands::authoring::check_library_quality,
             commands::authoring::check_skill_draft,
+            commands::authoring::auto_fix_skill_draft,
+            commands::authoring::fix_skill_draft_with_ai,
             commands::authoring::check_preset_quality,
             commands::authoring::get_preset_summary,
             commands::authoring::create_skill,

@@ -221,7 +221,7 @@ pub async fn import_global_local_skill_to_center(
     store: State<'_, Arc<SkillStore>>,
     agent: String,
     skill_relative_path: String,
-) -> Result<(), AppError> {
+) -> Result<String, AppError> {
     let store = store.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         import_agent_local_skill_to_center(&store, &agent, &skill_relative_path)
@@ -233,7 +233,7 @@ fn import_agent_local_skill_to_center(
     store: &SkillStore,
     agent: &str,
     skill_relative_path: &str,
-) -> Result<(), AppError> {
+) -> Result<String, AppError> {
     let _lock = RepoLock::acquire_foreground("import agent local skill").map_err(AppError::io)?;
     let adapter = adapter_for_agent(store, agent)?;
     let skill = find_agent_skill(&adapter, skill_relative_path)?;
@@ -289,7 +289,7 @@ fn import_agent_local_skill_to_center(
             scenario_service::DeployIntent::AdoptExisting(&source_path),
         )?;
         sync_metadata::write_all_from_db_unlocked(store).map_err(AppError::io)?;
-        return Ok(());
+        return Ok(existing.id.clone());
     }
 
     let result =
@@ -334,7 +334,8 @@ fn import_agent_local_skill_to_center(
         let _ = store.delete_skill(&skill_record.id);
         return Err(err);
     }
-    sync_metadata::write_all_from_db_unlocked(store).map_err(AppError::io)
+    sync_metadata::write_all_from_db_unlocked(store).map_err(AppError::io)?;
+    Ok(skill_record.id)
 }
 
 /// Repair "stranded" center skills left behind by uploads that predate the
