@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: Adham2002.AgentHangar
+PackageVersion: 1.55.0
+PackageLocale: en-US
+Publisher: Adham
+PublisherUrl: https://github.com/adham-2002
+PackageName: Agent Hangar
+PackageUrl: https://github.com/adham-2002/agent-hangar
+License: MIT
+LicenseUrl: https://github.com/adham-2002/agent-hangar/blob/main/LICENSE
+ShortDescription: See what your AI agents load, and what it costs on every message.
+Description: >-
+  Agent Hangar keeps one library of AI agent skills, deploys them to Claude Code, Codex, Cursor,
+  Gemini CLI and others, and shows the tokens each agent loads in every message against its budget.
+Tags:
+  - ai
+  - claude-code
+  - codex
+  - skills
+  - developer-tools
+ReleaseNotesUrl: https://github.com/adham-2002/agent-hangar/releases/tag/v1.55.0
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0
