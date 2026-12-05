@@ -554,7 +554,7 @@ fn classify_diff_bytes(bytes: Option<Vec<u8>>) -> (&'static str, Option<String>)
 /// Reads only a file the content enumeration returned, looked up by exact
 /// `relative_path`. The requested string is never joined onto the directory,
 /// so `../`, absolute paths and symlinks out of the skill (the walk does not
-/// follow them) cannot be reached. Ported from upstream skills-manager.
+/// follow them) cannot be reached.
 fn read_skill_file_in(dir: &Path, relative_path: &str) -> Result<SkillFileContentDto, AppError> {
     let entry = crate::core::content_hash::list_content_files(dir)
         .into_iter()

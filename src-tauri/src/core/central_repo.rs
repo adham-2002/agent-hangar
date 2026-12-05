@@ -929,8 +929,8 @@ fn rename_if_absent(legacy: &Path, current: &Path) -> bool {
     }
 }
 
-/// Adopt an install that predates the rename (the app was called Skills
-/// Manager; its folders were `~/.skills-manager` and `<config>/skills-manager`).
+/// Adopt an install that predates the rename (its folders were
+/// `~/.skills-manager` and `<config>/skills-manager`).
 ///
 /// - The config folder is renamed.
 /// - A library in the default location is queued as a normal library move to

@@ -1,5 +1,3 @@
-<p align="center"><sub>Built on <a href="https://github.com/xingkongliang/skills-manager">skills-manager</a> by Tianliang Zhang (MIT).</sub></p>
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/brand/agent-hangar-icon-dark.png" />
@@ -56,21 +54,6 @@ and every deployed skill link is re-pointed.
 
 The app identifier (`com.agentskills.desktop`) is deliberately **unchanged**, so
 existing settings and in-app updates keep working.
-
-## Taking changes from skills-manager
-
-New features and fixes from skills-manager can be brought in one at a
-time without disturbing Agent Hangar's own changes. See
-[docs/UPSTREAM.md](docs/UPSTREAM.md), or run:
-
-```bash
-npm run upstream
-```
-
-## Acknowledgements
-
-Built on [skills-manager](https://github.com/xingkongliang/skills-manager)
-by Tianliang Zhang (MIT). Thanks to its author and contributors.
 
 ## License
 

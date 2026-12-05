@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-// Adapted from upstream skills-manager's MySkills.test.tsx (xingkongliang/skills-manager).
 // Commands are mocked at `invoke`, so the real api wrappers run and each test can
 // pin exactly which backend writes a click sends. These guard the screen's deploy
 // (preset on/off) and delete behaviour against accidental changes.

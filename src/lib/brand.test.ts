@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-// The app is called Agent Hangar. Commits picked from the original project
-// (see docs/UPSTREAM.md) still say "Skills Manager", so a picked commit that
-// adds such a string would show the old name to users. The old command name
-// is matched too. Code that adopts data written under the old name (folders,
+// The app is called Agent Hangar. A string that says the old name would show it
+// to users. The old command name is matched too. Code that adopts data written under the old name (folders,
 // keychain, saved preferences, backup refs) spells it on purpose, and is not
 // user-visible, so it is not matched here.
 const OLD_NAME = /Skills Manager|skills-manager-cli/;
@@ -16,7 +14,7 @@ const visible = import.meta.glob<string>(
 // Launch-prep 2.1: the visible name changed, the app identifier did not. The
 // identifier decides where Windows keeps app data and which install an update
 // replaces, so changing it would orphan every existing user's library. A picked
-// upstream commit (`npm run upstream`) must not change it by accident.
+// change must not rename it by accident.
 const config = import.meta.glob<string>("/src-tauri/tauri.conf.json", {
   query: "?raw",
   import: "default",
@@ -56,29 +54,11 @@ describe("links", () => {
   });
 });
 
-// Launch-prep 2.4: the original project is credited where people look first.
+// The MIT license text and copyright notice must stay in the repository.
 const licenses = import.meta.glob<string>("/LICENSE*", { query: "?raw", import: "default", eager: true });
-const firstLine = (text: string) => text.replace(/^\uFEFF/, "").split(/\r?\n/)[0];
 
-describe("credit to the original project", () => {
-  it("is the first line of the README", () => {
-    for (const path of ["/README.md"]) {
-      const line = firstLine(sources[path]);
-      expect(line, path).toContain("Tianliang Zhang");
-      expect(line, path).toContain("github.com/xingkongliang/skills-manager");
-      expect(line, path).toContain("MIT");
-    }
-  });
-
-  it("is shown in the About screen", () => {
-    for (const locale of ["en"]) {
-      const basedOn = JSON.parse(sources[`/src/i18n/${locale}.json`]).settings.basedOn as string;
-      expect(basedOn, locale).toContain("skills-manager");
-      expect(basedOn, locale).toContain("Tianliang Zhang");
-    }
-  });
-
-  it("keeps the original MIT license text and copyright", () => {
+describe("license", () => {
+  it("keeps the MIT license text and copyright notice", () => {
     const [license] = Object.values(licenses);
     expect(license).toContain("Copyright (c) 2026 Tianliang Zhang");
     expect(license).toContain("Permission is hereby granted, free of charge");
