@@ -8,9 +8,9 @@
 //! which cannot be read from files, so they are not counted.
 //!
 //! Without the model's tokenizer these are estimates. The ratios are
-//! calibrated against `claude plugin details`, which reports both numbers for
-//! plugins: a description listing runs ~3.3 characters per token, a markdown
-//! body ~2.85. For a plugin's always-on cost Claude's own figure is used when
+//! calibrated against Claude Code's own `/context` (per-skill rows, Claude
+//! Code 2.1.337) and `claude plugin details`: a skill listing runs ~3.0
+//! characters per token, a markdown body ~2.85. For a plugin's always-on cost Claude's own figure is used when
 //! the `claude` command is available, because its listing carries more than
 //! the files show (argument hints, agent definitions); the estimate is the
 //! fallback, and each plugin says which it got.
@@ -21,7 +21,32 @@ use std::path::Path;
 
 use crate::core::plugin_scanner::{self, PluginInfo};
 
-const LISTING_CHARS_PER_TOKEN: f64 = 3.3;
+const LISTING_CHARS_PER_TOKEN: f64 = 3.0;
+
+/// Tokens Claude Code lets the whole skill listing take (every source
+/// together: user, project, plugin, built-in, synced). Measured with
+/// `/context` on claude-sonnet-5-5 and claude-haiku-5-5 (200k and 1M windows):
+/// the Skills line stays at 9.9k-10k from 37 to 190 listed skills. Past it,
+/// Claude Code keeps names but drops descriptions (shown as "< 20" tokens), so
+/// the cost stops growing and the dropped skills become hard to trigger. Older
+/// models allow less (claude-sonnet-4-5 showed 3.2k), so this is an upper bound.
+pub const CLAUDE_CODE_LISTING_BUDGET: u32 = 10_000;
+
+/// What a set of listed skills costs once the agent's listing budget is applied.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Listing {
+    /// Tokens if every description were listed in full.
+    pub full: u32,
+    /// Tokens the agent actually loads: `full`, capped at the budget.
+    pub effective: u32,
+    /// Tokens of descriptions the agent will drop; 0 when everything fits.
+    pub over_by: u32,
+}
+
+/// Apply an agent's listing budget to the full always-on cost of everything it lists.
+pub fn apply_listing_budget(full: u32, budget: u32) -> Listing {
+    Listing { full, effective: full.min(budget), over_by: full.saturating_sub(budget) }
+}
 const BODY_CHARS_PER_TOKEN: f64 = 2.85;
 /// A SKILL.md larger than this is not read: such a file is not context
 /// anyone loads whole, and reading it would only slow the page.
@@ -279,6 +304,15 @@ mod tests {
     fn write(path: &Path, text: &str) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
+    }
+
+    #[test]
+    fn listing_budget_caps_the_cost_and_reports_the_overflow() {
+        let under = apply_listing_budget(6_000, CLAUDE_CODE_LISTING_BUDGET);
+        assert_eq!((under.effective, under.over_by), (6_000, 0));
+        let over = apply_listing_budget(26_000, CLAUDE_CODE_LISTING_BUDGET);
+        assert_eq!((over.full, over.effective, over.over_by), (26_000, 10_000, 16_000));
+        assert_eq!(apply_listing_budget(10_000, 10_000).over_by, 0);
     }
 
     #[test]
