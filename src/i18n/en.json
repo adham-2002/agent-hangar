@@ -211,7 +211,7 @@
       "revokeHintOauth": "Revoking on GitHub invalidates the authorization for ALL devices signed in with this account; each will need to reconnect.",
       "revokeHintPat": "Deleting the token on GitHub only affects devices using that token.",
       "revokeConfirmTitle": "Revoke GitHub authorization?",
-      "revokeConfirmOauth": "GitHub's application settings page will open — remove \"skills-manager\" there. This invalidates the authorization on ALL your devices, and this machine will be disconnected now. Remote backup data is kept.",
+      "revokeConfirmOauth": "GitHub's application settings page will open — remove \"Agent Hangar\" there. This invalidates the authorization on ALL your devices, and this machine will be disconnected now. Remote backup data is kept.",
       "revokeConfirmPat": "GitHub's token settings page will open — delete the backup token there. Devices using that token lose access, and this machine will be disconnected now. Remote backup data is kept.",
       "revokeHintUnknown": "How this machine was connected wasn't recorded — both the app-authorization and token pages will open so you can revoke whichever applies.",
       "revokeConfirmUnknown": "GitHub's app-authorization and token settings pages will both open — revoke whichever this machine was using. This machine will be disconnected now. Remote backup data is kept.",
