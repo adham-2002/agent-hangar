@@ -167,7 +167,7 @@ function getToolDisplayName(toolKey: string, tools: ToolInfo[]) {
 }
 
 type PresetFilterMode = "all" | "enabled" | "available";
-const PRESET_FILTER_LS_KEY = "skills-manager.presetFilterMode";
+const PRESET_FILTER_LS_KEY = "agent-hangar.presetFilterMode";
 
 function readPresetFilterMode(): PresetFilterMode {
   try {

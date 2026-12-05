@@ -50,12 +50,12 @@ npm run tauri:dev      # run in development
 npm run tauri build    # build an installer
 ```
 
-Your library lives in `~/.skills-manager`.
+Your library lives in `~/.agent-hangar`. An existing library, its database
+and its settings are moved there automatically the first time the app starts,
+and every deployed skill link is re-pointed.
 
-The app identifier (`com.agentskills.desktop`) and that library folder are
-inherited from skills-manager and deliberately **unchanged**, so an existing
-library, its settings and in-app updates keep working. Only the visible name
-changed to Agent Hangar.
+The app identifier (`com.agentskills.desktop`) is deliberately **unchanged**, so
+existing settings and in-app updates keep working.
 
 ## Taking changes from skills-manager
 

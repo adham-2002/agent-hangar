@@ -803,7 +803,7 @@ pub async fn update_install_blocker() -> Result<Option<String>, AppError> {
             return Ok(None);
         };
         match tempfile::Builder::new()
-            .prefix(".skills-manager-update-probe")
+            .prefix(".agent-hangar-update-probe")
             .tempfile_in(parent)
         {
             Ok(_) => Ok(None),

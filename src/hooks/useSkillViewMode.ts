@@ -21,7 +21,7 @@ interface ViewPreference {
   groupBySourceChosen: boolean;
 }
 
-const STORAGE_KEY = "skills-manager.skillViewMode";
+const STORAGE_KEY = "agent-hangar.skillViewMode";
 
 const DEFAULT_PREFERENCE: ViewPreference = {
   viewMode: "grid",

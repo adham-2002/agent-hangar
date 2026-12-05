@@ -117,11 +117,14 @@ npm run upstream -- pick <sha> [<sha>...]     # cherry-pick -x, oldest first
 
 - **Keep Agent Hangar's names in user-visible text.** Where upstream's text says
   "Skills Manager", write "Agent Hangar". `src/lib/brand.test.ts` fails if the
-  old name reaches a locale file. Names saved on disk or shared between devices
-  stay as upstream has them (`~/.skills-manager`, backup-repo layout, Rust
-  modules). The Cargo package, app binary and CLI are renamed (`agent-hangar`,
-  `agent-hangar-cli`): change `skills-manager-cli` to `agent-hangar-cli` in a
-  picked commit. English is the only shipped language: take upstream's `en.json`
+  old name reaches a locale file. Rust module names and code comments stay as
+  upstream has them. Everything the app writes is renamed (`~/.agent-hangar`,
+  `agent-hangar.db`, the keychain service, saved preferences, `.agent-hangar/`
+  and `refs/agent-hangar/` in backup repos, the `Agent-Hangar-*` commit
+  trailers) and the old names are only read, to adopt older data. The Cargo
+  package, app binary and CLI are `agent-hangar` and `agent-hangar-cli`: in a
+  picked commit, change `skills-manager`, `.skills-manager` and
+  `Skills-Manager-*` to the new names. English is the only shipped language: take upstream's `en.json`
   changes and skip the other locales and the Chinese README and changelog.
 - **Both sides added code at the same spot** (tests, imports): keep both.
 - **Upstream moved code the fork extended into a helper:** take upstream's

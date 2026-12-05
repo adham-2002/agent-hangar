@@ -9,7 +9,7 @@ description: Manage the user's shared agent-skill library and Claude Code plugin
    shell):
 
    ```bash
-   D="$HOME/.skills-manager/bin"
+   D="$HOME/.agent-hangar/bin"
    B="$D/agent-hangar-cli"; [ -e "$B" ] || B="$B.exe"   # .exe on Windows
    if [ -s "$D/.version" ] && [ -x "$B" ]; then
      echo "$B"
@@ -27,7 +27,7 @@ description: Manage the user's shared agent-skill library and Claude Code plugin
 
    The three outcomes:
 
-   - **A path under `~/.skills-manager/bin`** — the desktop app published this
+   - **A path under `~/.agent-hangar/bin`** — the desktop app published this
      copy, and the `.version` stamp appears only after it has been verified, so
      it always matches the app the user is running. Use it.
    - **`BRIDGE_BROKEN`** — something the app left behind is here but does not
@@ -81,7 +81,7 @@ Never add `--force` on your own.
 
 ## Mental model
 
-There's **one central library** at `~/.skills-manager/skills/` that all agents share. Each skill has source metadata, preset membership, tags, and zero or more real deployments in agent directories. A **preset** is a reusable group; several presets may be deployed at the same time.
+There's **one central library** at `~/.agent-hangar/skills/` that all agents share. Each skill has source metadata, preset membership, tags, and zero or more real deployments in agent directories. A **preset** is a reusable group; several presets may be deployed at the same time.
 
 Keep these three states separate:
 - **Library**: install/remove controls whether Agent Hangar owns the skill.

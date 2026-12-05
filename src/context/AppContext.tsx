@@ -38,8 +38,8 @@ interface AppState {
   closeSkillDetail: () => void;
 }
 
-const VIEWED_PRESET_LS_KEY = "skills-manager.viewedPresetId";
-const LEGACY_VIEWED_PRESET_LS_KEY = "skills-manager.viewedScenarioId";
+const VIEWED_PRESET_LS_KEY = "agent-hangar.viewedPresetId";
+const LEGACY_VIEWED_PRESET_LS_KEY = "agent-hangar.viewedScenarioId";
 
 const AppContext = createContext<AppState | null>(null);
 

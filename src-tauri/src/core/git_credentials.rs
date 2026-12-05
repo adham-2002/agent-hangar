@@ -10,7 +10,9 @@ use std::path::PathBuf;
 
 use super::central_repo;
 
-const KEYRING_SERVICE: &str = "skills-manager-git-backup";
+const KEYRING_SERVICE: &str = "agent-hangar-git-backup";
+/// The keychain service name used before the rename. Only read, to adopt a saved credential.
+const LEGACY_KEYRING_SERVICE: &str = "skills-manager-git-backup";
 
 /// Environment variable names consumed by the askpass script. The script
 /// itself contains no secrets — it just echoes these back to git.
@@ -109,12 +111,40 @@ pub fn load_credential(host: &str) -> Result<Option<RemoteCredential>> {
         Ok(payload) => Ok(Some(serde_json::from_str(&payload).with_context(|| {
             format!("Corrupted keychain entry for {host}")
         })?)),
+        Err(keyring::Error::NoEntry) => adopt_legacy_credential(host),
+        Err(e) => Err(e).with_context(|| format!("Failed to read git credential for {host}")),
+    }
+}
+
+/// A credential saved before the rename sits under the old service name. Copy
+/// it to the new name first and only then remove the old entry, so a failure
+/// part-way never loses it.
+fn adopt_legacy_credential(host: &str) -> Result<Option<RemoteCredential>> {
+    let legacy = keyring::Entry::new(LEGACY_KEYRING_SERVICE, host)
+        .context("Failed to open keychain entry")?;
+    match legacy.get_password() {
+        Ok(payload) => {
+            let cred: RemoteCredential = serde_json::from_str(&payload)
+                .with_context(|| format!("Corrupted keychain entry for {host}"))?;
+            keyring_entry(host)?.set_password(&payload).with_context(|| {
+                format!("Failed to move the git credential for {host} to its new keychain name")
+            })?;
+            if let Err(err) = legacy.delete_credential() {
+                log::warn!("git credentials: could not remove the old keychain entry for {host}: {err}");
+            }
+            log::info!("git credentials: moved the credential for {host} to its new keychain name");
+            Ok(Some(cred))
+        }
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(e) => Err(e).with_context(|| format!("Failed to read git credential for {host}")),
     }
 }
 
 pub fn delete_credential(host: &str) -> Result<()> {
+    // Both names: a credential not yet adopted would otherwise survive a disconnect.
+    if let Ok(legacy) = keyring::Entry::new(LEGACY_KEYRING_SERVICE, host) {
+        let _ = legacy.delete_credential();
+    }
     match keyring_entry(host)?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => {
             log::info!("git credentials: removed credential for {host}");
