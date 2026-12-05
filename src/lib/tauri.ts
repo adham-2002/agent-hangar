@@ -1052,6 +1052,25 @@ export const getSkillUsage = () => invoke<UsageReport>("get_skill_usage");
 
 export const getContextCosts = () => invoke<ContextCosts>("get_context_costs");
 
+export type DuplicateCopy = {
+  path: string;
+  /** An agent key, or "library" for the library's own copy. */
+  tool: string;
+  fingerprint: string | null;
+  modified_ms: number;
+};
+export type DuplicateSet = {
+  name: string;
+  kind: "same_content" | "different_content";
+  copies: DuplicateCopy[];
+};
+
+export const findDuplicateSkills = () => invoke<DuplicateSet[]>("find_duplicate_skills");
+
+/** Moves one agent-side copy into the trash folder; returns where it went. */
+export const trashDuplicateCopy = (path: string, tool: string) =>
+  invoke<string>("trash_duplicate_copy", { path, tool });
+
 // ── Writing and checking skills ──
 
 export type FindingSeverity = "error" | "warning" | "info";

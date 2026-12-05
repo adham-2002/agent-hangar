@@ -24,6 +24,8 @@ const api = vi.hoisted(() => ({
   exportSkillToProject: vi.fn(),
   getAgentMemory: vi.fn(),
   checkPresetQuality: vi.fn(),
+  findDuplicateSkills: vi.fn(),
+  trashDuplicateCopy: vi.fn(),
 }));
 const app = vi.hoisted(() => ({
   refreshManagedSkills: vi.fn(),
@@ -92,6 +94,7 @@ beforeEach(() => {
   app.skills = [skill("used"), skill("idle")];
   app.tools = [claude];
   api.listPlugins.mockResolvedValue([]);
+  api.findDuplicateSkills.mockResolvedValue([]);
   api.getContextCosts.mockResolvedValue({
     skills: [
       { id: "used", cost: { always_on: 60, on_invoke: 2000 }, truncated: false },

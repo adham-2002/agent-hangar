@@ -1084,6 +1084,8 @@ pub fn run() {
             commands::sync::get_skill_tool_toggles,
             commands::sync::set_skill_tool_toggle,
             // Scan
+            commands::duplicates::find_duplicate_skills,
+            commands::duplicates::trash_duplicate_copy,
             commands::scan::scan_local_skills,
             commands::scan::import_existing_skill,
             commands::scan::import_all_discovered,

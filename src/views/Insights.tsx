@@ -37,6 +37,7 @@ import { SkillFindings } from "../components/SkillFindings";
 import { SkillEditorDialog, type SkillEditorMode } from "../components/SkillEditorDialog";
 import { InsightsInbox, type InboxButton } from "../components/insights/InsightsInbox";
 import { ContextMap } from "../components/insights/ContextMap";
+import { DuplicateSkills } from "../components/insights/DuplicateSkills";
 
 type View = "inbox" | "map" | "details";
 type DetailTab = "budget" | "presets" | "cleanup" | "quality";
@@ -555,6 +556,7 @@ export function Insights() {
 
   const cleanupSection = () => (
     <div className="flex flex-col gap-6">
+      <DuplicateSkills />
       {report && claude ? (
         <section aria-label={t("insights.unused.title")} className="flex flex-col gap-3">
           <h2 className="flex items-center gap-2 text-[14px] font-semibold text-primary">

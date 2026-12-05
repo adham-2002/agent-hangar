@@ -8,6 +8,7 @@ pub mod cli_bridge;
 pub mod content_hash;
 pub mod context_cost;
 pub mod crypto;
+pub mod duplicates;
 pub mod error;
 pub mod file_manager;
 pub mod file_watcher;

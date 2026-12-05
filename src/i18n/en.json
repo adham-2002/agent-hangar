@@ -1433,6 +1433,24 @@
       "row_one": "{{count}} use in 30 days · {{total}} in all · last {{last}}",
       "row_other": "{{count}} uses in 30 days · {{total}} in all · last {{last}}"
     },
+    "duplicates": {
+      "title": "Duplicate skills",
+      "hint": "The same skill name found more than once, in the library or in an agent's own folder. Keep one copy; the others are moved to the trash folder, not deleted.",
+      "none": "No duplicate skills found.",
+      "checking": "Looking for duplicates…",
+      "same_content": "Same name, same content",
+      "different_content": "Same name, different content",
+      "library": "Library",
+      "keep": "Keep this one",
+      "keepLibrary": "Keep the library copy",
+      "confirmTitle": "Keep this copy?",
+      "confirmMessage": "The other copies of \"{{name}}\" in agent folders are moved to the trash folder. The library copy is never touched.",
+      "confirmLabel": "Move to trash",
+      "libraryNote": "The library copy stays; remove it from My Skills if you want it gone.",
+      "moved_one": "Moved {{count}} copy to the trash folder",
+      "moved_other": "Moved {{count}} copies to the trash folder",
+      "failed": "Could not move a copy: {{error}}"
+    },
     "unused": {
       "title": "Not used in {{days}} days",
       "hint": "These still cost context in every Claude Code session. Removing a skill from Claude Code keeps it in your library; turning a plugin off keeps it installed.",
