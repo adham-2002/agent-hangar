@@ -94,7 +94,8 @@ describe("MySkills delete", () => {
     mocks.invoke.mockClear();
     await click(buttonsWithText(node, "common.cancel")[0]);
     expect(node.textContent).not.toContain("mySkills.deleteConfirm");
-    expect(mocks.invoke).not.toHaveBeenCalled();
+    // Reads the screen polls on its own may land late under load; writes may not.
+    expect(writes()).toEqual([]);
     expect(node.querySelectorAll('[aria-label="mySkills.moreActions"]')).toHaveLength(2);
     expect(mocks.openDetail).not.toHaveBeenCalled();
   });
