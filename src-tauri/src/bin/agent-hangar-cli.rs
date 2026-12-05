@@ -569,7 +569,7 @@ enum GitCommand {
     Restore {
         tag: String,
     },
-    /// Remove refs/skills-manager/* that a `git push --mirror`/--all style
+    /// Remove refs/agent-hangar/* (and the pre-rename refs/skills-manager/*) that a `git push --mirror`/--all style
     /// operation uploaded to the backup remote. Local sync refs are kept.
     PruneSyncRefs,
 }
