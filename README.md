@@ -39,6 +39,12 @@
 Download the Windows installer from the
 [latest release](https://github.com/adham-2002/agent-hangar/releases/latest).
 
+The installer is not code-signed yet, so Windows SmartScreen may show
+"Windows protected your PC" the first time. Choose **More info**, then
+**Run anyway**. In-app updates are verified by their own signature. A separate
+offline installer, with the WebView2 runtime inside, is for machines with no
+internet.
+
 To build from source you need Node.js 20+, Rust stable and the
 [Tauri prerequisites](https://tauri.app/start/prerequisites/):
 
