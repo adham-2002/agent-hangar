@@ -1321,7 +1321,7 @@ export function Backup() {
 
           <section className="app-panel p-4">
             <h2 className="text-[14px] font-semibold text-secondary">{t("backup.summary.title")}</h2>
-            <div className="mt-3 grid grid-cols-2 gap-2 text-[12px]">
+            <div className="mt-3 grid grid-cols-1 gap-2 text-[12px] sm:grid-cols-2">
               <div className="rounded-md border border-border-subtle bg-bg-secondary px-3 py-2">
                 <div className="text-faint">{t("backup.summary.skills")}</div>
                 <div className="mt-1 text-[17px] font-semibold text-primary">{managedSkills.length}</div>

@@ -111,35 +111,37 @@ export function PresetBudgets({ budgets, dot, onEdit, tracksUsage }: Props) {
                     .join(" ")}
                 </p>
                 {budget.rows.length > 0 ? (
-                  <table className="w-full text-[12px]">
-                    <thead>
-                      <tr className="text-left text-muted">
-                        <th className="py-1 font-medium">{t("insights.budget.item")}</th>
-                        <th className="py-1 text-right font-medium">{t("insights.budget.alwaysOn")}</th>
-                        <th className="py-1 text-right font-medium">{t("insights.budget.onInvoke")}</th>
-                        {tracksUsage ? (
-                          <th className="py-1 text-right font-medium">{t("insights.budget.uses30")}</th>
-                        ) : null}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {budget.rows.map((row) => (
-                        <tr key={row.skill.id} className="border-t border-border-subtle text-secondary">
-                          <td className="py-1.5">
-                            <span className="flex min-w-0 items-center gap-1.5">
-                              <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", dot(row.skill))} />
-                              <span className="truncate">{row.skill.name}</span>
-                            </span>
-                          </td>
-                          <td className="py-1.5 text-right tabular-nums">{formatTokens(row.alwaysOn)}*</td>
-                          <td className="py-1.5 text-right tabular-nums">{formatTokens(row.onInvoke)}*</td>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-[12px]">
+                      <thead>
+                        <tr className="text-left text-muted">
+                          <th className="py-1 font-medium">{t("insights.budget.item")}</th>
+                          <th className="py-1 text-right font-medium">{t("insights.budget.alwaysOn")}</th>
+                          <th className="py-1 text-right font-medium">{t("insights.budget.onInvoke")}</th>
                           {tracksUsage ? (
-                            <td className="py-1.5 text-right tabular-nums">{row.uses30 ?? 0}</td>
+                            <th className="py-1 text-right font-medium">{t("insights.budget.uses30")}</th>
                           ) : null}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {budget.rows.map((row) => (
+                          <tr key={row.skill.id} className="border-t border-border-subtle text-secondary">
+                            <td className="py-1.5">
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", dot(row.skill))} />
+                                <span className="truncate">{row.skill.name}</span>
+                              </span>
+                            </td>
+                            <td className="py-1.5 text-right tabular-nums">{formatTokens(row.alwaysOn)}*</td>
+                            <td className="py-1.5 text-right tabular-nums">{formatTokens(row.onInvoke)}*</td>
+                            {tracksUsage ? (
+                              <td className="py-1.5 text-right tabular-nums">{row.uses30 ?? 0}</td>
+                            ) : null}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : null}
 
                 {withNotes.length > 0 ? (

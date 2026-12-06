@@ -1022,7 +1022,7 @@ export function InstallSkills() {
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                     {paginatedMarketSkills.map((skill) => {
                       const displayName = skill.name || skill.skill_id;
                       const showSkillId = skill.skill_id.trim() !== displayName.trim();

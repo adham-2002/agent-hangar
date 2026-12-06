@@ -52,7 +52,7 @@ export function Dashboard() {
       <AgentControlSetupCard />
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-3.5">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         {[
           {
             title: t("dashboard.librarySkills"),
@@ -97,7 +97,7 @@ export function Dashboard() {
       </div>
 
       {/* Actions */}
-      <div className="flex gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row">
         <button
           onClick={() => navigate("/install?tab=local")}
           className="app-button-primary flex-1"

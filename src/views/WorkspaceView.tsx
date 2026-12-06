@@ -106,7 +106,7 @@ function WorkspaceSkillCard({
     return (
       <div
         className={cn(
-          "app-panel group relative flex cursor-pointer items-center gap-3.5 rounded-xl border-transparent px-3.5 py-3 transition-all hover:border-border hover:bg-surface-hover",
+          "app-panel group relative flex cursor-pointer flex-wrap items-center gap-3.5 rounded-xl border-transparent px-3.5 py-3 transition-all hover:border-border hover:bg-surface-hover",
           selectable && selected && "ring-1 ring-accent border-accent/40"
         )}
         onClick={onClick}
@@ -115,7 +115,7 @@ function WorkspaceSkillCard({
           {leadingSlot}
         </div>
         <h3
-          className="w-[180px] shrink-0 truncate text-[14px] font-semibold text-secondary group-hover:text-primary"
+          className="w-32 shrink-0 truncate text-[14px] font-semibold text-secondary group-hover:text-primary sm:w-[180px]"
           title={title}
         >
           {title}
@@ -124,7 +124,7 @@ function WorkspaceSkillCard({
           {description || "-"}
         </p>
         {tags.length > 0 && (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="hidden shrink-0 items-center gap-1.5 md:flex">
             {tags.map((tag) => (
               <span
                 key={tag.label}
@@ -1252,7 +1252,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           </div>
 
           <div className="flex min-w-0 flex-[2_1_520px] flex-wrap items-center justify-end gap-2">
-            <div className="relative w-full min-w-[200px] max-w-[280px]">
+            <div className="relative w-full min-w-0 max-w-[280px]">
               <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
               <input
                 type="text"
@@ -1547,7 +1547,7 @@ export function WorkspaceView({ config }: { config: WorkspaceConfig }) {
           className={cn(
             "pb-8",
             viewMode === "grid"
-              ? "grid grid-cols-2 gap-3 lg:grid-cols-3"
+              ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
               : "flex flex-col gap-0.5"
           )}
         >

@@ -61,7 +61,7 @@ export function AgentToggleSection({
         </div>
 
         {availableItems.length > 0 && (
-          <div className="mt-2 grid grid-cols-2 gap-1.5 md:grid-cols-3">
+          <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:grid-cols-3">
             {availableItems.map((item) => (
               <AgentToggle
                 key={item.key}
@@ -85,7 +85,7 @@ export function AgentToggleSection({
               <span>{t("mySkills.agentUnavailableCount", { count: unavailableItems.length })}</span>
             </button>
             {showUnavailable && (
-              <div className="mt-1.5 grid grid-cols-2 gap-1.5 md:grid-cols-3">
+              <div className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:grid-cols-3">
                 {unavailableItems.map((item) => (
                   <AgentToggle
                     key={item.key}
