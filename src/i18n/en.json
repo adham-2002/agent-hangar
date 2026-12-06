@@ -630,6 +630,13 @@
       "timeout": "Installation timed out — check your network",
       "view": "View"
     },
+    "progress": {
+      "batchTitle": "Importing skills",
+      "batchDetail": "{{current}} of {{total}} · {{name}}",
+      "readingSource": "Reading the skill source...",
+      "syncingNext": "Syncing it to your tools next",
+      "cloningTitle": "Cloning repository"
+    },
     "local": {
       "title": "Import a local skill source",
       "description": "Choose a folder that contains `SKILL.md`, or import a `.zip` or `.skill` package.",
@@ -785,7 +792,14 @@
     "noUpdate": "You're on the latest version.",
     "download": "Download",
     "installUpdate": "Install Update",
-    "installing": "Installing…",
+    "updateInProgress": "Updating…",
+    "updateCardTitle": "Installing {{version}}",
+    "updateDownloading": "Downloading…",
+    "updateDownloadDetail": "Downloading · {{received}} of {{total}} MB",
+    "updateNextInstall": "Verifying signature next",
+    "updateInstallingDetail": "Installing…",
+    "updateInstallingNext": "The window may stop responding while it installs.",
+    "updateCardFooter": "You'll be asked to restart when it's done.",
     "restartToApply": "Update installed. Restart the app to apply.",
     "restartNow": "Restart Now",
     "viewUpdate": "View",
