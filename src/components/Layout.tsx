@@ -9,10 +9,11 @@ import { useDragWindow } from "../hooks/useDragWindow";
 import { IS_MACOS } from "../lib/platform";
 import { Menu } from "lucide-react";
 import { cn } from "../utils";
+import { UpdateCornerCard } from "./UpdateCornerCard";
 
 export function Layout() {
   const { t } = useTranslation();
-  const { appError, refreshAppData } = useApp();
+  const { appError, refreshAppData, appUpdateProgress } = useApp();
   const onDrag = useDragWindow();
   const navigate = useNavigate();
   // Below md the sidebar becomes an overlay drawer with its own toggle.
@@ -100,6 +101,7 @@ export function Layout() {
         </div>
       </div>
       <CommandPalette />
+      {appUpdateProgress ? <UpdateCornerCard progress={appUpdateProgress} /> : null}
     </div>
   );
 }

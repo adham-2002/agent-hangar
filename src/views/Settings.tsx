@@ -53,7 +53,6 @@ import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { listen } from "@tauri-apps/api/event";
 import { writeText as clipboardWriteText } from "@tauri-apps/plugin-clipboard-manager";
-import { check as checkUpdater } from "@tauri-apps/plugin-updater";
 import { open as dialogOpen, confirm as dialogConfirm } from "@tauri-apps/plugin-dialog";
 import { useNavigate } from "react-router-dom";
 import { cn, compactHomePath } from "../utils";
@@ -63,7 +62,6 @@ import { AgentIcon } from "../components/AgentIcon";
 import { AgentIconPicker } from "../components/AgentIconPicker";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { WhatsNewDialog } from "../components/WhatsNewDialog";
-import { ProgressFocusCard } from "../components/ProgressFocusCard";
 import { loadChangelog, selectWhatsNew, type ChangelogEntry } from "../lib/changelog";
 import * as api from "../lib/tauri";
 import { applyTextSize } from "../lib/textScale";
@@ -78,12 +76,6 @@ import { APP_REPO_URL } from "../lib/appRepo";
  *  and a .deb/.rpm install is indistinguishable from it here, so those users
  *  keep the download link rather than a button that fails for half of them. */
 const CAN_INSTALL_IN_APP = IS_WINDOWS || IS_MACOS;
-
-const RESTART_TOAST_ID = "app-update-restart";
-
-/** Downloading reports real byte progress; installing is the installer taking
- *  over, where the window may not repaint until it is done. */
-type UpdatePhase = "idle" | "downloading" | "installing";
 
 interface SortableAgentCardProps {
   agentKey: string;
@@ -161,7 +153,7 @@ function AgentGroupDnd({ items, sensors, dragLabel, onDragEnd, renderAgentCard }
 export function Settings() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { tools, refreshTools, refreshManagedSkills, openHelp, appUpdate, refreshAppUpdate } = useApp();
+  const { tools, refreshTools, refreshManagedSkills, openHelp, appUpdate, refreshAppUpdate, appUpdateProgress, startAppUpdate } = useApp();
   const [togglingTools, setTogglingTools] = useState<Set<string>>(new Set());
   const { theme, setTheme } = useThemeContext();
   const [syncMode, setSyncMode] = useState("symlink");
@@ -182,16 +174,7 @@ export function Settings() {
   const [centralRepoPathInput, setCentralRepoPathInput] = useState("");
   const [savingCentralRepoPath, setSavingCentralRepoPath] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updatePhase, setUpdatePhase] = useState<UpdatePhase>("idle");
-  // Share of the bundle received so far; null while its size is unknown.
-  const [updatePercent, setUpdatePercent] = useState<number | null>(null);
-  // Bytes, so the card can say "18.4 of 28.7 MB" and not only a percentage.
-  const [updateBytes, setUpdateBytes] = useState<{ received: number; total: number | null }>({
-    received: 0,
-    total: null,
-  });
-  const [updateVersion, setUpdateVersion] = useState("");
-  const installing = updatePhase !== "idle";
+  const installing = appUpdateProgress !== null;
   const [appVersion, setAppVersion] = useState("");
   // This version's "What's new"; empty hides the entry point.
   const [currentRelease, setCurrentRelease] = useState<ChangelogEntry[]>([]);
@@ -757,85 +740,8 @@ export function Settings() {
     }
   };
 
-  /** One decimal is enough for a size read at a glance. */
-  const megabytes = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
-
-  const handleAutoUpdate = async () => {
-    setUpdatePhase("downloading");
-    setUpdatePercent(null);
-    setUpdateBytes({ received: 0, total: null });
-    let received = 0;
-    let total: number | null = null;
-    let shownPercent: number | null = null;
-    try {
-      // Read-only image or Gatekeeper-translocated copy: the updater would
-      // download the whole bundle and only then fail to swap it, so stop first
-      // and say what to do instead.
-      const blocker = await api.updateInstallBlocker();
-      if (blocker) {
-        toast.error(t("settings.updateRelocate"));
-        return;
-      }
-      // The updater plugin does not inherit the app's proxy setting the way
-      // `check_app_update` does. Without this, a user behind a proxy is told a
-      // new version exists and then cannot install it. The proxy given to
-      // check() is carried through to the download.
-      const proxy = (await api.getSettings("proxy_url")) || undefined;
-      const update = await checkUpdater(proxy ? { proxy } : undefined);
-      if (!update) {
-        toast.success(t("settings.noUpdate"));
-        return;
-      }
-      setUpdateVersion(update.version);
-      await update.downloadAndInstall((event) => {
-        if (event.event === "Started") {
-          received = 0;
-          total = event.data.contentLength ?? null;
-          setUpdateBytes({ received: 0, total });
-          return;
-        }
-        if (event.event === "Progress") {
-          received += event.data.chunkLength;
-          // One state update per whole percent: a chunk every few kilobytes
-          // would re-render this page hundreds of times for no visible gain.
-          const percent =
-            total && total > 0 ? Math.min(99, Math.round((received / total) * 100)) : null;
-          if (percent !== shownPercent) {
-            shownPercent = percent;
-            setUpdatePercent(percent);
-            setUpdateBytes({ received, total });
-          }
-          return;
-        }
-        // Finished: the download and its signature check are done and the
-        // installer takes over, where the window may stop repainting.
-        setUpdatePhase("installing");
-      });
-      // Installing was the user's choice; restarting is a second one. Offered
-      // as a toast action rather than a modal so a stray keypress cannot end
-      // the session mid-task, and it stays up until acted on.
-      toast.success(t("settings.restartToApply"), {
-        id: RESTART_TOAST_ID,
-        duration: Infinity,
-        action: {
-          label: t("settings.restartNow"),
-          onClick: () => {
-            api.restartApp().catch((err) => {
-              toast.error(getErrorMessage(err, t("common.error")));
-            });
-          },
-        },
-      });
-    } catch (err) {
-      console.error("In-app update failed:", err);
-      toast.error(t("settings.updateError"));
-      if (appUpdate?.release_url) {
-        await openUrl(appUpdate.release_url);
-      }
-    } finally {
-      setUpdatePhase("idle");
-      setUpdatePercent(null);
-    }
+  const handleAutoUpdate = () => {
+    void startAppUpdate();
   };
 
   const handleSaveGitRemote = async () => {
@@ -2030,29 +1936,6 @@ export function Settings() {
           </div>
         </section>
       </div>
-      <ProgressFocusCard
-        open={installing}
-        title={t("settings.updateCardTitle", {
-          version: updateVersion || appUpdate?.latest_version || "",
-        })}
-        percent={updatePhase === "installing" ? 100 : updatePercent}
-        detail={
-          updatePhase === "installing"
-            ? t("settings.updateInstallingDetail")
-            : updateBytes.total
-              ? t("settings.updateDownloadDetail", {
-                  received: megabytes(updateBytes.received),
-                  total: megabytes(updateBytes.total),
-                })
-              : t("settings.updateDownloading")
-        }
-        next={
-          updatePhase === "installing"
-            ? t("settings.updateInstallingNext")
-            : t("settings.updateNextInstall")
-        }
-        footer={t("settings.updateCardFooter")}
-      />
       {whatsNewOpen && (
         <WhatsNewDialog entries={currentRelease} onClose={() => setWhatsNewOpen(false)} />
       )}

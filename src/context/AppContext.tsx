@@ -6,6 +6,10 @@ import * as api from "../lib/tauri";
 import i18n from "../i18n";
 import { applyTextSize } from "../lib/textScale";
 import { toast } from "sonner";
+import { check as checkUpdater } from "@tauri-apps/plugin-updater";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { getErrorMessage } from "../lib/error";
+import type { AppUpdateProgress } from "../lib/appUpdate";
 
 interface AppState {
   presets: Preset[];
@@ -24,6 +28,11 @@ interface AppState {
    *  update is always started by the user from Settings. */
   appUpdate: AppUpdateInfo | null;
   refreshAppUpdate: () => Promise<AppUpdateInfo>;
+  /** Live in-app update, or null when none is running. Held here rather than
+   *  in Settings so the indicator survives navigating away mid-download. */
+  appUpdateProgress: AppUpdateProgress | null;
+  /** Download and install the newer version the user asked for. */
+  startAppUpdate: () => Promise<void>;
   refreshAppData: () => Promise<void>;
   refreshPresets: () => Promise<void>;
   refreshTools: () => Promise<void>;
@@ -46,6 +55,7 @@ const AppContext = createContext<AppState | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const SKILL_UPDATE_TOAST_ID = "skill-update-available";
   const APP_UPDATE_TOAST_ID = "app-update-available";
+  const APP_UPDATE_RESTART_TOAST_ID = "app-update-restart";
   const [presets, setPresets] = useState<Preset[]>([]);
   const [activePreset, setActivePreset] = useState<Preset | null>(null);
   const [viewedPresetId, setViewedPresetIdState] = useState<string | null>(() => {
@@ -63,6 +73,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [helpOpen, setHelpOpen] = useState(false);
   const [detailSkillId, setDetailSkillId] = useState<string | null>(null);
   const [appUpdate, setAppUpdate] = useState<AppUpdateInfo | null>(null);
+  const [appUpdateProgress, setAppUpdateProgress] = useState<AppUpdateProgress | null>(null);
+  const appUpdateRunningRef = useRef(false);
   const autoCheckInFlightRef = useRef(false);
   const appUpdateCheckedRef = useRef(false);
   const lastUpdateNotificationRef = useRef<string | null>(null);
@@ -308,6 +320,120 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return info;
   }, []);
 
+  // The download outlives the Settings page, so its state lives here: leaving
+  // that page used to unmount the indicator while the bytes kept coming.
+  // Nothing below is modal - the ring reports the download and the app stays
+  // usable; only the installer hand-off at the end stops the window repainting.
+  const startAppUpdate = useCallback(async () => {
+    if (appUpdateRunningRef.current) return;
+    appUpdateRunningRef.current = true;
+    let received = 0;
+    let total: number | null = null;
+    let shownPercent: number | null = null;
+    const publish = (next: AppUpdateProgress) => setAppUpdateProgress(next);
+    publish({
+      phase: "downloading",
+      version: appUpdate?.latest_version ?? "",
+      percent: null,
+      receivedBytes: 0,
+      totalBytes: null,
+    });
+    try {
+      // Read-only image or Gatekeeper-translocated copy: the updater would
+      // download the whole bundle and only then fail to swap it, so stop first
+      // and say what to do instead.
+      const blocker = await api.updateInstallBlocker();
+      if (blocker) {
+        setAppUpdateProgress(null);
+        toast.error(i18n.t("settings.updateRelocate"));
+        return;
+      }
+      // The updater plugin does not inherit the app's proxy setting the way
+      // check_app_update does. Without this, a user behind a proxy is told a
+      // new version exists and then cannot install it.
+      const proxy = (await api.getSettings("proxy_url")) || undefined;
+      const update = await checkUpdater(proxy ? { proxy } : undefined);
+      if (!update) {
+        setAppUpdateProgress(null);
+        toast.success(i18n.t("settings.noUpdate"));
+        return;
+      }
+      publish({
+        phase: "downloading",
+        version: update.version,
+        percent: null,
+        receivedBytes: 0,
+        totalBytes: null,
+      });
+      await update.downloadAndInstall((event) => {
+        if (event.event === "Started") {
+          received = 0;
+          total = event.data.contentLength ?? null;
+          publish({
+            phase: "downloading",
+            version: update.version,
+            percent: null,
+            receivedBytes: 0,
+            totalBytes: total,
+          });
+          return;
+        }
+        if (event.event === "Progress") {
+          received += event.data.chunkLength;
+          // One state update per whole percent: a chunk every few kilobytes
+          // would re-render the app hundreds of times for no visible gain.
+          const percent =
+            total && total > 0 ? Math.min(99, Math.round((received / total) * 100)) : null;
+          if (percent !== shownPercent) {
+            shownPercent = percent;
+            publish({
+              phase: "downloading",
+              version: update.version,
+              percent,
+              receivedBytes: received,
+              totalBytes: total,
+            });
+          }
+          return;
+        }
+        // Finished: the download and its signature check are done and the
+        // installer takes over, where the window may stop repainting.
+        publish({
+          phase: "installing",
+          version: update.version,
+          percent: 100,
+          receivedBytes: received,
+          totalBytes: total,
+        });
+      });
+      // Installing was the user's choice; restarting is a second one. Offered
+      // as a toast action rather than a modal so a stray keypress cannot end
+      // the session mid-task, and it stays up until acted on.
+      toast.success(i18n.t("settings.restartToApply"), {
+        id: APP_UPDATE_RESTART_TOAST_ID,
+        duration: Infinity,
+        action: {
+          label: i18n.t("settings.restartNow"),
+          onClick: () => {
+            api.restartApp().catch((err) => {
+              toast.error(getErrorMessage(err, i18n.t("common.error")));
+            });
+          },
+        },
+      });
+    } catch (err) {
+      console.error("In-app update failed:", err);
+      toast.error(i18n.t("settings.updateError"));
+      if (appUpdate?.release_url) {
+        await openUrl(appUpdate.release_url);
+      }
+    } finally {
+      appUpdateRunningRef.current = false;
+      setAppUpdateProgress(null);
+    }
+  }, [appUpdate]);
+
+
   // Check for a newer app version on startup. This only ever *notifies* — the
   // download and install stay behind the button in Settings, so the user
   // decides whether to take an update. Deliberately unlike the skill
@@ -468,6 +594,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         detailSkillId,
         appUpdate,
         refreshAppUpdate,
+        appUpdateProgress,
+        startAppUpdate,
         refreshAppData,
         refreshPresets,
         refreshTools,
