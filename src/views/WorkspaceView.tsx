@@ -154,7 +154,7 @@ function WorkspaceSkillCard({
           <div
             className={cn(
               "flex shrink-0 items-center gap-1",
-              actionsHover && "opacity-0 transition-opacity group-hover:opacity-100"
+              actionsHover && "opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
             )}
           >
             {actions}

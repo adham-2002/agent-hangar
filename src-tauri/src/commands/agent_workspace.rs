@@ -55,8 +55,9 @@ fn enrich_center_status(
     all_targets: &[SkillTargetRecord],
     tags_map: &std::collections::HashMap<String, Vec<String>>,
 ) -> Vec<project_scanner::ProjectSkillInfo> {
+    let index = CenterMatchIndex::new(all_managed, all_targets);
     for skill in &mut skills {
-        let matched = find_verified_center_match(skill, all_managed, all_targets);
+        let matched = index.find_match(skill);
         skill.in_center = matched.is_some();
         skill.center_skill_id = matched.map(|record| record.id.clone());
         skill.tags = skill
@@ -85,58 +86,90 @@ fn ensure_agent_skill_path(path: &Path, skills_root: &Path) -> Result<(), AppErr
     Ok(())
 }
 
-fn path_matches_skill_path(
-    skill_path: &str,
-    skill_canonical: Option<&PathBuf>,
-    other: &str,
-) -> bool {
-    if other == skill_path {
-        return true;
-    }
-    let Some(skill_canonical) = skill_canonical else {
-        return false;
-    };
-    let Ok(other_canonical) = std::fs::canonicalize(other) else {
-        return false;
-    };
-    other_canonical == *skill_canonical
+struct CenterMatchIndex<'a> {
+    managed: Vec<(&'a SkillRecord, Option<PathBuf>)>,
+    targets_by_skill: std::collections::HashMap<&'a str, Vec<(&'a str, Option<PathBuf>)>>,
 }
 
-fn target_matches_skill_path(
-    target: &SkillTargetRecord,
-    skill_path: &str,
-    skill_canonical: Option<&PathBuf>,
-) -> bool {
-    path_matches_skill_path(skill_path, skill_canonical, &target.target_path)
+impl<'a> CenterMatchIndex<'a> {
+    fn new(all_managed: &'a [SkillRecord], all_targets: &'a [SkillTargetRecord]) -> Self {
+        let managed = all_managed
+            .iter()
+            .map(|record| {
+                let canon_source = record
+                    .source_ref
+                    .as_deref()
+                    .and_then(|s| std::fs::canonicalize(s).ok());
+                (record, canon_source)
+            })
+            .collect();
+
+        let mut targets_by_skill: std::collections::HashMap<
+            &'a str,
+            Vec<(&'a str, Option<PathBuf>)>,
+        > = std::collections::HashMap::new();
+        for target in all_targets {
+            let canon = std::fs::canonicalize(&target.target_path).ok();
+            targets_by_skill
+                .entry(target.skill_id.as_str())
+                .or_default()
+                .push((target.target_path.as_str(), canon));
+        }
+
+        Self {
+            managed,
+            targets_by_skill,
+        }
+    }
+
+    fn find_match(&self, skill: &project_scanner::ProjectSkillInfo) -> Option<&'a SkillRecord> {
+        let skill_hash = skill.content_hash.as_deref();
+        let canonical_skill_path = std::fs::canonicalize(&skill.path).ok();
+
+        self.managed
+            .iter()
+            .filter_map(|(managed, canon_source)| {
+                let source_matches = managed.source_ref.as_deref().is_some_and(|source_ref| {
+                    source_ref == skill.path
+                        || matches!(
+                            (canonical_skill_path.as_ref(), canon_source.as_ref()),
+                            (Some(a), Some(b)) if a == b
+                        )
+                });
+                if source_matches {
+                    return Some((*managed, 3));
+                }
+                let target_matches = self
+                    .targets_by_skill
+                    .get(managed.id.as_str())
+                    .is_some_and(|targets| {
+                        targets.iter().any(|(raw, canon)| {
+                            *raw == skill.path
+                                || matches!(
+                                    (canonical_skill_path.as_ref(), canon.as_ref()),
+                                    (Some(a), Some(b)) if a == b
+                                )
+                        })
+                    });
+                if target_matches {
+                    return Some((*managed, 3));
+                }
+                if skill_hash.is_some() && managed.content_hash.as_deref() == skill_hash {
+                    return Some((*managed, 2));
+                }
+                None
+            })
+            .max_by_key(|(_, score)| *score)
+            .map(|(managed, _)| managed)
+    }
 }
 
 fn find_verified_center_match<'a>(
     skill: &project_scanner::ProjectSkillInfo,
     all_managed: &'a [SkillRecord],
-    all_targets: &[SkillTargetRecord],
+    all_targets: &'a [SkillTargetRecord],
 ) -> Option<&'a SkillRecord> {
-    let skill_hash = skill.content_hash.as_deref();
-    let canonical_skill_path = std::fs::canonicalize(&skill.path).ok();
-
-    all_managed
-        .iter()
-        .filter_map(|managed| {
-            if source_ref_matches_skill_path(&skill.path, canonical_skill_path.as_ref(), managed) {
-                return Some((managed, 3));
-            }
-            if all_targets.iter().any(|target| {
-                target.skill_id == managed.id
-                    && target_matches_skill_path(target, &skill.path, canonical_skill_path.as_ref())
-            }) {
-                return Some((managed, 3));
-            }
-            if skill_hash.is_some() && managed.content_hash.as_deref() == skill_hash {
-                return Some((managed, 2));
-            }
-            None
-        })
-        .max_by_key(|(_, score)| *score)
-        .map(|(managed, _)| managed)
+    CenterMatchIndex::new(all_managed, all_targets).find_match(skill)
 }
 
 #[tauri::command]

@@ -1,7 +1,16 @@
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 use super::{content_hash, skill_metadata};
+
+static CONTENT_HASH_CACHE: OnceLock<Mutex<HashMap<PathBuf, (String, String)>>> = OnceLock::new();
+
+fn content_hash_cache() -> &'static Mutex<HashMap<PathBuf, (String, String)>> {
+    CONTENT_HASH_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 /// Lightweight config describing where an agent keeps project-level skills.
 #[derive(Debug, Clone)]
@@ -133,25 +142,105 @@ fn read_skills_from_dir(
     if let Ok(canon) = std::fs::canonicalize(dir) {
         visited.insert(canon);
     }
-    read_skills_from_dir_recursive(
-        dir,
-        dir,
-        enabled,
-        agent,
-        agent_display_name,
-        skills,
-        &mut visited,
-        recursive,
-    );
+    let mut skill_dirs = Vec::new();
+    collect_skill_dirs_recursive(dir, dir, &mut skill_dirs, &mut visited, recursive);
+
+    if skill_dirs.len() < 4 {
+        for path in &skill_dirs {
+            skills.push(scan_skill_dir(dir, path, enabled, agent, agent_display_name));
+        }
+        return;
+    }
+
+    let worker_count = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(2)
+        .min(4)
+        .min(skill_dirs.len());
+    let next_idx = AtomicUsize::new(0);
+    let mut results: Vec<Option<ProjectSkillInfo>> = (0..skill_dirs.len()).map(|_| None).collect();
+    let results_mutex = Mutex::new(&mut results);
+
+    std::thread::scope(|s| {
+        for _ in 0..worker_count {
+            s.spawn(|| loop {
+                let idx = next_idx.fetch_add(1, Ordering::Relaxed);
+                if idx >= skill_dirs.len() {
+                    break;
+                }
+                let info = scan_skill_dir(dir, &skill_dirs[idx], enabled, agent, agent_display_name);
+                if let Ok(mut guard) = results_mutex.lock() {
+                    guard[idx] = Some(info);
+                }
+            });
+        }
+    });
+
+    skills.extend(results.into_iter().flatten());
 }
 
-fn read_skills_from_dir_recursive(
+fn scan_skill_dir(
     root: &Path,
-    current: &Path,
+    path: &Path,
     enabled: bool,
     agent: &str,
     agent_display_name: &str,
-    skills: &mut Vec<ProjectSkillInfo>,
+) -> ProjectSkillInfo {
+    let dir_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    let relative_path = path
+        .strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/");
+
+    let meta = skill_metadata::parse_skill_md(path);
+    let name = meta
+        .name
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| dir_name.clone());
+
+    let files = list_files(path);
+
+    let cached = content_hash_cache()
+        .lock()
+        .ok()
+        .and_then(|map| map.get(path).cloned());
+    let (hashed, last_modified_at) = content_hash::hash_directory_reusing_with_mtime(
+        path,
+        cached.as_ref().map(|(s, h)| (s.as_str(), h.as_str())),
+    );
+    if let Some(new_stamp) = hashed.stamp {
+        if let Ok(mut map) = content_hash_cache().lock() {
+            map.insert(path.to_path_buf(), (new_stamp, hashed.hash.clone()));
+        }
+    }
+
+    ProjectSkillInfo {
+        name,
+        dir_name,
+        relative_path,
+        description: meta.description,
+        path: path.to_string_lossy().to_string(),
+        files,
+        enabled,
+        agent: agent.to_string(),
+        agent_display_name: agent_display_name.to_string(),
+        tags: Vec::new(),
+        in_center: false,
+        sync_status: "project_only".to_string(),
+        center_skill_id: None,
+        last_modified_at,
+        content_hash: Some(hashed.hash),
+    }
+}
+
+fn collect_skill_dirs_recursive(
+    root: &Path,
+    current: &Path,
+    skill_dirs: &mut Vec<PathBuf>,
     visited: &mut std::collections::HashSet<PathBuf>,
     recursive: bool,
 ) {
@@ -166,50 +255,7 @@ fn read_skills_from_dir_recursive(
         }
 
         if skill_metadata::is_valid_skill_dir(&path) {
-            let dir_name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_else(|| "unknown".to_string());
-            let relative_path = path
-                .strip_prefix(root)
-                .unwrap_or(&path)
-                .to_string_lossy()
-                .replace('\\', "/");
-
-            let meta = skill_metadata::parse_skill_md(&path);
-            let name = meta
-                .name
-                .filter(|n| !n.is_empty())
-                .unwrap_or_else(|| dir_name.clone());
-
-            let files = list_files(&path);
-
-            // One recursive walk feeds both the content hash and the
-            // last-modified time (#248). Previously this ran three separate
-            // walks per skill: `hash_directory`, plus `latest_modified_millis`
-            // which called `canonicalize()` on every node, so the workspace
-            // scan cost scaled at ~3× the necessary syscalls per skill.
-            let content_entries = content_hash::list_content_files(&path);
-            let content_hash = Some(content_hash::hash_entries(&content_entries));
-            let last_modified_at = content_hash::latest_modified_ms(&content_entries);
-
-            skills.push(ProjectSkillInfo {
-                name,
-                dir_name: dir_name.clone(),
-                relative_path,
-                description: meta.description,
-                path: path.to_string_lossy().to_string(),
-                files,
-                enabled,
-                agent: agent.to_string(),
-                agent_display_name: agent_display_name.to_string(),
-                tags: Vec::new(),
-                in_center: false,
-                sync_status: "project_only".to_string(),
-                center_skill_id: None,
-                last_modified_at,
-                content_hash,
-            });
+            skill_dirs.push(path);
             continue;
         }
 
@@ -228,16 +274,7 @@ fn read_skills_from_dir_recursive(
         if !visited.insert(canon) {
             continue;
         }
-        read_skills_from_dir_recursive(
-            root,
-            &path,
-            enabled,
-            agent,
-            agent_display_name,
-            skills,
-            visited,
-            recursive,
-        );
+        collect_skill_dirs_recursive(root, &path, skill_dirs, visited, recursive);
     }
 }
 

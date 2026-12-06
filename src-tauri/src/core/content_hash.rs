@@ -252,22 +252,40 @@ pub struct StampedHash {
 /// [`hash_directory`] computes; a reused one is only as current as the stamp
 /// can tell — see [`stamp_entries`] for what it can miss.
 pub fn hash_directory_reusing(dir: &Path, cached: Option<(&str, &str)>) -> StampedHash {
+    hash_directory_reusing_with_mtime(dir, cached).0
+}
+
+/// Like [`hash_directory_reusing`], and also returns [`latest_modified_ms`]
+/// from the same directory walk.
+pub fn hash_directory_reusing_with_mtime(
+    dir: &Path,
+    cached: Option<(&str, &str)>,
+) -> (StampedHash, Option<i64>) {
     let Ok(entries) = list_content_files_strict(dir) else {
-        return StampedHash {
-            hash: hash_entries(&list_content_files(dir)),
-            stamp: None,
-        };
+        let entries = list_content_files(dir);
+        let mtime = latest_modified_ms(&entries);
+        return (
+            StampedHash {
+                hash: hash_entries(&entries),
+                stamp: None,
+            },
+            mtime,
+        );
     };
+    let mtime = latest_modified_ms(&entries);
     let stamp = stamp_entries(&entries);
     if let (Some(stamp), Some((cached_stamp, cached_hash))) = (&stamp, cached) {
         if stamp == cached_stamp {
-            return StampedHash {
-                hash: cached_hash.to_string(),
-                stamp: None,
-            };
+            return (
+                StampedHash {
+                    hash: cached_hash.to_string(),
+                    stamp: None,
+                },
+                mtime,
+            );
         }
     }
-    match (stamp, hash_entries_reading(&entries, true)) {
+    let hashed = match (stamp, hash_entries_reading(&entries, true)) {
         (Some(stamp), Ok(hash)) => {
             let unchanged = list_content_files_strict(dir)
                 .ok()
@@ -282,7 +300,8 @@ pub fn hash_directory_reusing(dir: &Path, cached: Option<(&str, &str)>) -> Stamp
             hash: hash_entries(&entries),
             stamp: None,
         },
-    }
+    };
+    (hashed, mtime)
 }
 
 /// Latest content-file modification time (ms since epoch) from a prepared
