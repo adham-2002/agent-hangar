@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.55.3] - 2026-12-06
+
+### Release Overview
+- Installing an update now shows a focus card over a dimmed window instead of a window that looks frozen.
+
+### User-facing
+- Updating: a card shows the download as a ring with the real percent and size ("Downloading - 18.4 of 28.7 MB"), names the next step, and says what happens at the end. The installer step says the window may stop responding while it runs.
+- Installing skills: the same card covers skills.sh installs, local installs, folder batch imports (with a real count) and the git clone preview.
+
+### Developer & Governance
+- New `ProgressFocusCard` component, with no update-specific logic, so any install or update surface can drive the same indicator.
+
 ## [1.55.2] - 2026-12-06
 
 ### Release Overview
