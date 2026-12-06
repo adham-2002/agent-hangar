@@ -278,7 +278,7 @@ export function Memory() {
 
   return (
     <div className="app-page">
-      <div className="app-page-header flex items-center justify-between gap-3 pr-2">
+      <div className="app-page-header flex flex-wrap items-center justify-between gap-3 pr-2">
         <div>
           <h1 className="app-page-title">{t("memory.title")}</h1>
           <p className="app-page-subtitle">{t("memory.subtitle")}</p>
@@ -330,7 +330,7 @@ export function Memory() {
           <p className="text-[12px] text-muted">{t("memory.hint")}</p>
 
           <div className="flex flex-wrap items-center gap-3">
-            <label className="relative min-w-[220px] flex-1">
+            <label className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
               <input
                 type="search"

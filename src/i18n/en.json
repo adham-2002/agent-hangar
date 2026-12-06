@@ -931,6 +931,7 @@
     "remember": "Remember my choice for next time"
   },
   "common": {
+    "openNavigation": "Open navigation",
     "loading": "Loading...",
     "error": "Something went wrong",
     "requestFailed": "Request failed",

@@ -31,7 +31,7 @@ export function SkillRowsLayout({ rows, grid, renderRow, onToggleGroup, cellOpti
   }
 
   return (
-    <div className="grid grid-cols-2 items-start gap-3 pb-8 lg:grid-cols-3">
+    <div className="grid grid-cols-1 items-start gap-3 pb-8 sm:grid-cols-2 lg:grid-cols-3">
       {packCells(rows, cellOptions).map((cell) => {
         if (cell.kind !== "pack") return renderRow(cell.row, "card");
         const { header, visible, hidden } = cell;

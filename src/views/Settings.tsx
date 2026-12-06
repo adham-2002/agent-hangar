@@ -1362,7 +1362,7 @@ export function Settings() {
               </div>
               <div className="flex max-w-full flex-wrap items-center gap-2">
                 {editingCentralRepoPath ? (
-                  <div className="flex min-w-[320px] max-w-full items-center gap-1">
+                  <div className="flex min-w-0 max-w-full items-center gap-1">
                     <input
                       type="text"
                       value={centralRepoPathInput}

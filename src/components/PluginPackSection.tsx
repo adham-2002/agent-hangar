@@ -47,7 +47,7 @@ export function PluginPackSection({
     <section className="pb-8" aria-label={t("mySkills.pluginPacks.title")}>
       <h2 className="app-section-title mb-1">{t("mySkills.pluginPacks.title")}</h2>
       <p className="mb-2 text-[12px] text-muted">{t("mySkills.pluginPacks.hint")}</p>
-      <ul className={grid ? "grid grid-cols-2 items-start gap-3 lg:grid-cols-3" : "flex flex-col"}>
+      <ul className={grid ? "grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3" : "flex flex-col"}>
         {packs.map(({ plugin, detail, colorKey }) => {
           const expanded = open[plugin.id] ?? false;
           const skills = detail?.skills ?? [];

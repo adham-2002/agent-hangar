@@ -1574,7 +1574,7 @@ export function MySkills() {
 
   return (
     <div className="app-page">
-      <div className="app-page-header pr-2 pb-1 flex items-center justify-between gap-3">
+      <div className="app-page-header pr-2 pb-1 flex flex-wrap items-center justify-between gap-3">
         <h1 className="app-page-title flex items-center gap-2">
           {viewedPreset ? viewedPreset.name : t("mySkills.title")}
           <span className="app-badge">
@@ -1601,8 +1601,8 @@ export function MySkills() {
       ) : null}
 
       <div className="app-toolbar">
-        <div className="flex flex-1 items-center gap-3">
-          <div className="relative w-full min-w-[200px] max-w-[280px]">
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <div className="relative w-full min-w-0 max-w-[280px]">
             <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
             <input
               type="text"
@@ -1698,7 +1698,7 @@ export function MySkills() {
         </div>
 
         {/* Keep all library actions in one toolbar so they wrap together. */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="app-segmented app-toolbar-segmented shrink-0">
             {(() => {
               const mode = getGitToolbarMode();
@@ -2485,7 +2485,7 @@ export function MySkills() {
               {(dragHandle) => (
               <div
                 className={cn(
-                  "app-panel group relative flex cursor-pointer items-center gap-3.5 rounded-xl border-transparent px-3.5 py-3 transition-all hover:border-border hover:bg-surface-hover",
+                  "app-panel group relative flex cursor-pointer flex-wrap items-center gap-3.5 rounded-xl border-transparent px-3.5 py-3 transition-all hover:border-border hover:bg-surface-hover",
                   isMultiSelect && selectedIds.has(skill.id) && "ring-1 ring-accent border-accent/40"
                 )}
                 onClick={() =>
@@ -2528,7 +2528,7 @@ export function MySkills() {
                 </div>
 
                 <h3
-                  className="w-[180px] shrink-0 truncate text-[14px] font-semibold text-secondary group-hover:text-primary"
+                  className="w-32 shrink-0 truncate text-[14px] font-semibold text-secondary group-hover:text-primary sm:w-[180px]"
                   title={displayName}
                 >
                   {displayName}
@@ -2538,7 +2538,7 @@ export function MySkills() {
                   {skill.description || "—"}
                 </p>
 
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="hidden shrink-0 items-center gap-1.5 md:flex">
                   {skill.tags.map((tag) => (
                     <span
                       key={tag}

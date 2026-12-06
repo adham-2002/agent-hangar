@@ -487,51 +487,53 @@ export function Insights() {
                   </p>
                 ) : null}
                 {expanded ? (
-                  <table className="mt-3 w-full text-[12px]">
-                    <thead>
-                      <tr className="text-left text-muted">
-                        <th className="py-1 font-medium">{t("insights.budget.item")}</th>
-                        <th className="py-1 text-right font-medium">{t("insights.budget.alwaysOn")}</th>
-                        <th className="py-1 text-right font-medium">{t("insights.budget.onInvoke")}</th>
-                        {budget.tracksUsage ? (
-                          <th className="py-1 text-right font-medium">{t("insights.budget.uses30")}</th>
-                        ) : null}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {budget.items.map((item) => (
-                        <tr key={item.id} className="border-t border-border-subtle text-secondary">
-                          <td className="py-1.5">
-                            <span className="flex min-w-0 items-center gap-1.5">
-                              <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", dot(item.colorKey))} />
-                              <span className="truncate">{item.name}</span>
-                              {item.truncated ? (
-                                <span
-                                  title={t("insights.budget.cutHint")}
-                                  className="shrink-0 rounded-full bg-red-500/15 px-1.5 text-[11px] text-red-700 dark:text-red-300"
-                                >
-                                  {t("insights.budget.cut")}
-                                </span>
-                              ) : null}
-                              {item.kind === "plugin" ? (
-                                <span className="shrink-0 rounded-full border border-border-subtle px-1.5 text-[11px] text-muted">
-                                  {t("mySkills.pluginPacks.badge")}
-                                </span>
-                              ) : null}
-                            </span>
-                          </td>
-                          <td className="py-1.5 text-right tabular-nums">
-                            {formatTokens(item.alwaysOn)}
-                            {item.exact ? "" : "*"}
-                          </td>
-                          <td className="py-1.5 text-right tabular-nums">{formatTokens(item.onInvoke)}*</td>
+                  <div className="overflow-x-auto">
+                    <table className="mt-3 w-full text-[12px]">
+                      <thead>
+                        <tr className="text-left text-muted">
+                          <th className="py-1 font-medium">{t("insights.budget.item")}</th>
+                          <th className="py-1 text-right font-medium">{t("insights.budget.alwaysOn")}</th>
+                          <th className="py-1 text-right font-medium">{t("insights.budget.onInvoke")}</th>
                           {budget.tracksUsage ? (
-                            <td className="py-1.5 text-right tabular-nums">{item.usage?.last30Days ?? 0}</td>
+                            <th className="py-1 text-right font-medium">{t("insights.budget.uses30")}</th>
                           ) : null}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {budget.items.map((item) => (
+                          <tr key={item.id} className="border-t border-border-subtle text-secondary">
+                            <td className="py-1.5">
+                              <span className="flex min-w-0 items-center gap-1.5">
+                                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", dot(item.colorKey))} />
+                                <span className="truncate">{item.name}</span>
+                                {item.truncated ? (
+                                  <span
+                                    title={t("insights.budget.cutHint")}
+                                    className="shrink-0 rounded-full bg-red-500/15 px-1.5 text-[11px] text-red-700 dark:text-red-300"
+                                  >
+                                    {t("insights.budget.cut")}
+                                  </span>
+                                ) : null}
+                                {item.kind === "plugin" ? (
+                                  <span className="shrink-0 rounded-full border border-border-subtle px-1.5 text-[11px] text-muted">
+                                    {t("mySkills.pluginPacks.badge")}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </td>
+                            <td className="py-1.5 text-right tabular-nums">
+                              {formatTokens(item.alwaysOn)}
+                              {item.exact ? "" : "*"}
+                            </td>
+                            <td className="py-1.5 text-right tabular-nums">{formatTokens(item.onInvoke)}*</td>
+                            {budget.tracksUsage ? (
+                              <td className="py-1.5 text-right tabular-nums">{item.usage?.last30Days ?? 0}</td>
+                            ) : null}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : null}
               </li>
             );

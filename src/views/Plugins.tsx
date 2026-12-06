@@ -217,7 +217,7 @@ export function Plugins() {
 
   return (
     <div className="app-page">
-      <div className="app-page-header flex items-center justify-between gap-3 pr-2">
+      <div className="app-page-header flex flex-wrap items-center justify-between gap-3 pr-2">
         <div>
           <h1 className="app-page-title">{t("plugins.title")}</h1>
           <p className="app-page-subtitle">{t("plugins.subtitle")}</p>
