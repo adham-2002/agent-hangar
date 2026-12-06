@@ -80,6 +80,14 @@ const CAN_INSTALL_IN_APP = IS_WINDOWS || IS_MACOS;
 
 const RESTART_TOAST_ID = "app-update-restart";
 
+/** One toast carries the whole install and is updated in place, so the window
+ *  never sits still while the bundle downloads in the background. */
+const UPDATE_PROGRESS_TOAST_ID = "app-update-progress";
+
+/** Downloading reports real byte progress; installing is the installer taking
+ *  over, where the window may not repaint until it is done. */
+type UpdatePhase = "idle" | "downloading" | "installing";
+
 interface SortableAgentCardProps {
   agentKey: string;
   dragLabel: string;
@@ -177,7 +185,10 @@ export function Settings() {
   const [centralRepoPathInput, setCentralRepoPathInput] = useState("");
   const [savingCentralRepoPath, setSavingCentralRepoPath] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [installing, setInstalling] = useState(false);
+  const [updatePhase, setUpdatePhase] = useState<UpdatePhase>("idle");
+  // Share of the bundle received so far; null while its size is unknown.
+  const [updatePercent, setUpdatePercent] = useState<number | null>(null);
+  const installing = updatePhase !== "idle";
   const [appVersion, setAppVersion] = useState("");
   // This version's "What's new"; empty hides the entry point.
   const [currentRelease, setCurrentRelease] = useState<ChangelogEntry[]>([]);
@@ -743,8 +754,18 @@ export function Settings() {
     }
   };
 
+  /** What the indicator and the toast say while the update runs. */
+  const updateProgressLabel = (percent: number | null) =>
+    percent === null
+      ? t("settings.updateDownloading")
+      : t("settings.updateDownloadingPercent", { percent });
+
   const handleAutoUpdate = async () => {
-    setInstalling(true);
+    setUpdatePhase("downloading");
+    setUpdatePercent(null);
+    let received = 0;
+    let total: number | null = null;
+    let shownPercent: number | null = null;
     try {
       // Read-only image or Gatekeeper-translocated copy: the updater would
       // download the whole bundle and only then fail to swap it, so stop first
@@ -764,8 +785,43 @@ export function Settings() {
         toast.success(t("settings.noUpdate"));
         return;
       }
-      toast.info(t("settings.installing"));
-      await update.downloadAndInstall();
+      // A single toast, updated in place, stays up for the whole download.
+      // It used to be a four-second message, which left a slow download
+      // looking like a frozen window.
+      toast.info(updateProgressLabel(null), {
+        id: UPDATE_PROGRESS_TOAST_ID,
+        duration: Infinity,
+      });
+      await update.downloadAndInstall((event) => {
+        if (event.event === "Started") {
+          received = 0;
+          total = event.data.contentLength ?? null;
+          return;
+        }
+        if (event.event === "Progress") {
+          received += event.data.chunkLength;
+          // Stop at 99%: the installer's own work is the last step, and a bar
+          // parked at 100% while nothing happens reads as frozen again.
+          const percent =
+            total && total > 0 ? Math.min(99, Math.round((received / total) * 100)) : null;
+          if (percent === shownPercent) return;
+          shownPercent = percent;
+          setUpdatePercent(percent);
+          toast.info(updateProgressLabel(percent), {
+            id: UPDATE_PROGRESS_TOAST_ID,
+            duration: Infinity,
+          });
+          return;
+        }
+        // Finished: the installer runs from here and the window can stop
+        // repainting until it is done, so name that step.
+        setUpdatePhase("installing");
+        toast.info(t("settings.updateInstalling"), {
+          id: UPDATE_PROGRESS_TOAST_ID,
+          duration: Infinity,
+        });
+      });
+      toast.dismiss(UPDATE_PROGRESS_TOAST_ID);
       // Installing was the user's choice; restarting is a second one. Offered
       // as a toast action rather than a modal so a stray keypress cannot end
       // the session mid-task, and it stays up until acted on.
@@ -783,12 +839,14 @@ export function Settings() {
       });
     } catch (err) {
       console.error("In-app update failed:", err);
+      toast.dismiss(UPDATE_PROGRESS_TOAST_ID);
       toast.error(t("settings.updateError"));
       if (appUpdate?.release_url) {
         await openUrl(appUpdate.release_url);
       }
     } finally {
-      setInstalling(false);
+      setUpdatePhase("idle");
+      setUpdatePercent(null);
     }
   };
 
@@ -1887,7 +1945,7 @@ export function Settings() {
                       ) : (
                         <Download className="w-3 h-3" />
                       )}
-                      {installing ? t("settings.installing") : t("settings.installUpdate")}
+                      {installing ? t("settings.updateInProgress") : t("settings.installUpdate")}
                     </button>
                     <button
                       type="button"
@@ -1981,6 +2039,30 @@ export function Settings() {
                 <Github className="w-3 h-3" /> GitHub
               </button>
             </div>
+            {installing && (
+              <div
+                className="flex basis-full flex-col gap-1.5"
+                role="status"
+                aria-live="polite"
+                aria-busy="true"
+              >
+                <div className="flex items-center gap-1.5 text-[12px] text-secondary">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  {updatePhase === "installing"
+                    ? t("settings.updateInstalling")
+                    : updateProgressLabel(updatePercent)}
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
+                  <div
+                    className={cn(
+                      "h-full rounded-full bg-accent transition-[width] duration-300",
+                      updatePercent === null && "w-1/3 animate-pulse",
+                    )}
+                    style={updatePercent === null ? undefined : { width: `${Math.max(3, updatePercent)}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </section>
       </div>
