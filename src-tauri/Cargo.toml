@@ -1,6 +1,6 @@
 [package]
 name = "agent-hangar"
-version = "1.55.3"
+version = "1.55.4"
 description = "Agent Hangar - one place to equip, inspect and maintain your AI coding agents"
 authors = ["tianliang"]
 license = "MIT"

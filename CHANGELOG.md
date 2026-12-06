@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.55.4] - 2026-12-06
+
+### Release Overview
+- An update no longer stops you working: its progress moved to a card in the corner of the window, and the app stays usable while it downloads.
+
+### User-facing
+- Updating: the progress card sits in the bottom-right corner with the ring and the real percentage, so you can keep working anywhere in the app while the bundle downloads. The card folds down to a small ring and percentage when you want the corner back.
+- The indicator follows you: leaving Settings mid-download used to drop it entirely while the bytes kept coming. The card now stays with you on every page.
+- The installer hand-off still takes the window for a few seconds; the card says so instead of pretending otherwise, and restarting stays your choice.
+
+### Developer & Governance
+- App update state moved from Settings.tsx into AppContext (appUpdateProgress, startAppUpdate), so the surface outlives the page. UpdateCornerCard replaces ProgressFocusCard.
 ## [1.55.3] - 2026-12-06
 
 ### Release Overview
