@@ -34,7 +34,17 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { listen } from "@tauri-apps/api/event";
 import { StatusBanner } from "../components/StatusBanner";
+import { ProgressFocusCard } from "../components/ProgressFocusCard";
 import { getErrorMessage, getErrorKind } from "../lib/error";
+
+/** What the install focus card shows while a skill install runs. */
+interface InstallProgress {
+  title: string;
+  percent: number | null;
+  detail?: string;
+  next?: string;
+  footer?: string;
+}
 
 const MARKET_PAGE_SIZE = 24;
 const MARKET_SEARCH_STEP = 60;
@@ -62,6 +72,9 @@ export function InstallSkills() {
   const [marketError, setMarketError] = useState<string | null>(null);
   const [marketReloadKey, setMarketReloadKey] = useState(0);
   const [installing, setInstalling] = useState<string | null>(null);
+  // One focus card covers every install surface in this view, so a slow clone
+  // or import never looks like a window that has stopped responding.
+  const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
   const [gitUrl, setGitUrl] = useState("");
   const [gitLoading, setGitLoading] = useState(false);
   const [gitCancelKey, setGitCancelKey] = useState<string | null>(null);
@@ -301,7 +314,13 @@ export function InstallSkills() {
 
   const installLocalSource = async (sourcePath: string) => {
     const name = sourcePath.replace(/\\/g, "/").split("/").pop() || sourcePath;
-    const toastId = toast.loading(t("install.toast.installing", { name }));
+    const toastId = `install-local-${name}`;
+    setInstallProgress({
+      title: t("install.toast.installing", { name }),
+      percent: null,
+      detail: t("install.progress.readingSource"),
+      next: t("install.progress.syncingNext"),
+    });
     let installed: api.InstallLocalResult;
     try {
       installed = await api.installLocal(sourcePath);
@@ -310,6 +329,8 @@ export function InstallSkills() {
       setLocalError(message);
       toast.error(message, { id: toastId });
       return;
+    } finally {
+      setInstallProgress(null);
     }
     // Install succeeded — post-install refresh is best-effort and must not
     // surface as an install failure.
@@ -370,16 +391,22 @@ export function InstallSkills() {
       });
       if (!selected) return;
 
-      const toastId = toast.loading(t("install.local.batchImporting"));
+      const toastId = "install-batch-import";
+      setInstallProgress({
+        title: t("install.progress.batchTitle"),
+        percent: null,
+        detail: t("install.local.batchImporting"),
+      });
 
       unlisten = await listen<{ current: number; total: number; name: string }>(
         "batch-import-progress",
         (event) => {
           const { current, total, name } = event.payload;
-          toast.loading(
-            t("install.local.batchProgress", { current, total, name }),
-            { id: toastId }
-          );
+          setInstallProgress({
+            title: t("install.progress.batchTitle"),
+            percent: total > 0 ? (current / total) * 100 : null,
+            detail: t("install.progress.batchDetail", { current, total, name }),
+          });
         }
       );
 
@@ -417,6 +444,7 @@ export function InstallSkills() {
       setLocalError(message);
       toast.error(message);
     } finally {
+      setInstallProgress(null);
       unlisten?.();
     }
   };
@@ -426,7 +454,12 @@ export function InstallSkills() {
     const cancelKey = `${skill.source}/${skill.skill_id}`;
     setInstalling(skill.id);
 
-    const toastId = toast.loading(t("install.toast.cloning"));
+    const toastId = `install-${cancelKey}`;
+    setInstallProgress({
+      title: t("install.toast.installing", { name: displayName }),
+      percent: null,
+      detail: t("install.toast.cloning"),
+    });
     let unlisten: (() => void) | null = null;
 
     try {
@@ -436,12 +469,19 @@ export function InstallSkills() {
           if (event.payload.skill_id !== cancelKey) return;
           if (event.payload.phase === "cloning") {
             const detail = event.payload.detail?.trim();
-            const msg = detail
-              ? `${t("install.toast.cloning")}\n${detail}`
-              : t("install.toast.cloning");
-            toast.loading(msg, { id: toastId });
+            setInstallProgress({
+              title: t("install.toast.installing", { name: displayName }),
+              percent: null,
+              detail: detail
+                ? `${t("install.toast.cloning")} ${detail}`
+                : t("install.toast.cloning"),
+            });
           } else if (event.payload.phase === "installing") {
-            toast.loading(t("install.toast.installing", { name: displayName }), { id: toastId });
+            setInstallProgress({
+              title: t("install.toast.installing", { name: displayName }),
+              percent: null,
+              detail: t("install.progress.syncingNext"),
+            });
           }
         }
       );
@@ -462,6 +502,7 @@ export function InstallSkills() {
       }
     } finally {
       setInstalling(null);
+      setInstallProgress(null);
       unlisten?.();
     }
   };
@@ -478,7 +519,12 @@ export function InstallSkills() {
     const url = gitUrl.trim();
     setGitCancelKey(url);
 
-    const toastId = toast.loading(t("install.toast.cloning"));
+    const toastId = `install-git-${url}`;
+    setInstallProgress({
+      title: t("install.progress.cloningTitle"),
+      percent: null,
+      detail: t("install.toast.cloning"),
+    });
     let unlisten: (() => void) | null = null;
 
     try {
@@ -488,10 +534,13 @@ export function InstallSkills() {
           if (event.payload.skill_id !== url) return;
           if (event.payload.phase === "cloning") {
             const detail = event.payload.detail?.trim();
-            const msg = detail
-              ? `${t("install.toast.cloning")}\n${detail}`
-              : t("install.toast.cloning");
-            toast.loading(msg, { id: toastId });
+            setInstallProgress({
+              title: t("install.progress.cloningTitle"),
+              percent: null,
+              detail: detail
+                ? `${t("install.toast.cloning")} ${detail}`
+                : t("install.toast.cloning"),
+            });
           }
         }
       );
@@ -514,6 +563,7 @@ export function InstallSkills() {
     } finally {
       setGitLoading(false);
       setGitCancelKey(null);
+      setInstallProgress(null);
       unlisten?.();
     }
   };
@@ -1638,6 +1688,14 @@ export function InstallSkills() {
           </div>
         </div>
       )}
+      <ProgressFocusCard
+        open={installProgress !== null}
+        title={installProgress?.title ?? ""}
+        percent={installProgress?.percent ?? null}
+        detail={installProgress?.detail}
+        next={installProgress?.next}
+        footer={installProgress?.footer}
+      />
     </div>
   );
 }

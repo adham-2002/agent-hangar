@@ -63,6 +63,7 @@ import { AgentIcon } from "../components/AgentIcon";
 import { AgentIconPicker } from "../components/AgentIconPicker";
 import { ToggleSwitch } from "../components/ToggleSwitch";
 import { WhatsNewDialog } from "../components/WhatsNewDialog";
+import { ProgressFocusCard } from "../components/ProgressFocusCard";
 import { loadChangelog, selectWhatsNew, type ChangelogEntry } from "../lib/changelog";
 import * as api from "../lib/tauri";
 import { applyTextSize } from "../lib/textScale";
@@ -79,10 +80,6 @@ import { APP_REPO_URL } from "../lib/appRepo";
 const CAN_INSTALL_IN_APP = IS_WINDOWS || IS_MACOS;
 
 const RESTART_TOAST_ID = "app-update-restart";
-
-/** One toast carries the whole install and is updated in place, so the window
- *  never sits still while the bundle downloads in the background. */
-const UPDATE_PROGRESS_TOAST_ID = "app-update-progress";
 
 /** Downloading reports real byte progress; installing is the installer taking
  *  over, where the window may not repaint until it is done. */
@@ -188,6 +185,12 @@ export function Settings() {
   const [updatePhase, setUpdatePhase] = useState<UpdatePhase>("idle");
   // Share of the bundle received so far; null while its size is unknown.
   const [updatePercent, setUpdatePercent] = useState<number | null>(null);
+  // Bytes, so the card can say "18.4 of 28.7 MB" and not only a percentage.
+  const [updateBytes, setUpdateBytes] = useState<{ received: number; total: number | null }>({
+    received: 0,
+    total: null,
+  });
+  const [updateVersion, setUpdateVersion] = useState("");
   const installing = updatePhase !== "idle";
   const [appVersion, setAppVersion] = useState("");
   // This version's "What's new"; empty hides the entry point.
@@ -754,15 +757,13 @@ export function Settings() {
     }
   };
 
-  /** What the indicator and the toast say while the update runs. */
-  const updateProgressLabel = (percent: number | null) =>
-    percent === null
-      ? t("settings.updateDownloading")
-      : t("settings.updateDownloadingPercent", { percent });
+  /** One decimal is enough for a size read at a glance. */
+  const megabytes = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
 
   const handleAutoUpdate = async () => {
     setUpdatePhase("downloading");
     setUpdatePercent(null);
+    setUpdateBytes({ received: 0, total: null });
     let received = 0;
     let total: number | null = null;
     let shownPercent: number | null = null;
@@ -785,43 +786,31 @@ export function Settings() {
         toast.success(t("settings.noUpdate"));
         return;
       }
-      // A single toast, updated in place, stays up for the whole download.
-      // It used to be a four-second message, which left a slow download
-      // looking like a frozen window.
-      toast.info(updateProgressLabel(null), {
-        id: UPDATE_PROGRESS_TOAST_ID,
-        duration: Infinity,
-      });
+      setUpdateVersion(update.version);
       await update.downloadAndInstall((event) => {
         if (event.event === "Started") {
           received = 0;
           total = event.data.contentLength ?? null;
+          setUpdateBytes({ received: 0, total });
           return;
         }
         if (event.event === "Progress") {
           received += event.data.chunkLength;
-          // Stop at 99%: the installer's own work is the last step, and a bar
-          // parked at 100% while nothing happens reads as frozen again.
+          // One state update per whole percent: a chunk every few kilobytes
+          // would re-render this page hundreds of times for no visible gain.
           const percent =
             total && total > 0 ? Math.min(99, Math.round((received / total) * 100)) : null;
-          if (percent === shownPercent) return;
-          shownPercent = percent;
-          setUpdatePercent(percent);
-          toast.info(updateProgressLabel(percent), {
-            id: UPDATE_PROGRESS_TOAST_ID,
-            duration: Infinity,
-          });
+          if (percent !== shownPercent) {
+            shownPercent = percent;
+            setUpdatePercent(percent);
+            setUpdateBytes({ received, total });
+          }
           return;
         }
-        // Finished: the installer runs from here and the window can stop
-        // repainting until it is done, so name that step.
+        // Finished: the download and its signature check are done and the
+        // installer takes over, where the window may stop repainting.
         setUpdatePhase("installing");
-        toast.info(t("settings.updateInstalling"), {
-          id: UPDATE_PROGRESS_TOAST_ID,
-          duration: Infinity,
-        });
       });
-      toast.dismiss(UPDATE_PROGRESS_TOAST_ID);
       // Installing was the user's choice; restarting is a second one. Offered
       // as a toast action rather than a modal so a stray keypress cannot end
       // the session mid-task, and it stays up until acted on.
@@ -839,7 +828,6 @@ export function Settings() {
       });
     } catch (err) {
       console.error("In-app update failed:", err);
-      toast.dismiss(UPDATE_PROGRESS_TOAST_ID);
       toast.error(t("settings.updateError"));
       if (appUpdate?.release_url) {
         await openUrl(appUpdate.release_url);
@@ -2039,33 +2027,32 @@ export function Settings() {
                 <Github className="w-3 h-3" /> GitHub
               </button>
             </div>
-            {installing && (
-              <div
-                className="flex basis-full flex-col gap-1.5"
-                role="status"
-                aria-live="polite"
-                aria-busy="true"
-              >
-                <div className="flex items-center gap-1.5 text-[12px] text-secondary">
-                  <Loader2 className="w-3 h-3 animate-spin" />
-                  {updatePhase === "installing"
-                    ? t("settings.updateInstalling")
-                    : updateProgressLabel(updatePercent)}
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-hover">
-                  <div
-                    className={cn(
-                      "h-full rounded-full bg-accent transition-[width] duration-300",
-                      updatePercent === null && "w-1/3 animate-pulse",
-                    )}
-                    style={updatePercent === null ? undefined : { width: `${Math.max(3, updatePercent)}%` }}
-                  />
-                </div>
-              </div>
-            )}
           </div>
         </section>
       </div>
+      <ProgressFocusCard
+        open={installing}
+        title={t("settings.updateCardTitle", {
+          version: updateVersion || appUpdate?.latest_version || "",
+        })}
+        percent={updatePhase === "installing" ? 100 : updatePercent}
+        detail={
+          updatePhase === "installing"
+            ? t("settings.updateInstallingDetail")
+            : updateBytes.total
+              ? t("settings.updateDownloadDetail", {
+                  received: megabytes(updateBytes.received),
+                  total: megabytes(updateBytes.total),
+                })
+              : t("settings.updateDownloading")
+        }
+        next={
+          updatePhase === "installing"
+            ? t("settings.updateInstallingNext")
+            : t("settings.updateNextInstall")
+        }
+        footer={t("settings.updateCardFooter")}
+      />
       {whatsNewOpen && (
         <WhatsNewDialog entries={currentRelease} onClose={() => setWhatsNewOpen(false)} />
       )}
