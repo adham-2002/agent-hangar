@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "agent-hangar"
-version = "1.55.1"
+version = "1.55.2"
 dependencies = [
  "aes-gcm",
  "anyhow",
